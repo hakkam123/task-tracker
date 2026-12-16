@@ -138,25 +138,33 @@ Asumsi: VPS Ubuntu 22.04/24.04, punya domain, dan bot Telegram memakai long poll
    nano .env
    ```
    Wajib diisi: `SESSION_SECRET` (`openssl rand -base64 48`), `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `DOMAIN`, `LETSENCRYPT_EMAIL`, `TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_BOT_USERNAME`, dan `NODE_ENV=production`. Opsional: `LLM_FALLBACK=groq` + `GROQ_API_KEY`.
-4. **HTTPS + start** (sekali saja; boleh coba dulu dengan `STAGING=1` di depan):
+4. **Cek kesiapan VPS** (hanya membaca, tidak mengubah apa pun): Docker, RAM/disk, isi `.env`, DNS sudah mengarah ke IP VPS, port 80/443 bebas, ufw.
+   ```bash
+   docker/scripts/preflight.sh
+   ```
+   VPS RAM 1 GB: tambahkan swap dulu supaya build image tidak kehabisan memori:
+   `sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab`
+5. **HTTPS + start** (sekali saja; boleh coba dulu dengan `STAGING=1` di depan):
    ```bash
    docker/scripts/init-letsencrypt.sh
    ```
    Skrip ini membuat sertifikat sementara, menyalakan mysql + api + nginx, meminta sertifikat Let's Encrypt lewat webroot, lalu reload nginx. Setelah itu container `certbot` memperbarui sertifikat otomatis (cek tiap 12 jam) dan nginx reload tiap 6 jam.
-5. **User pertama** (tidak ada registrasi publik):
+6. **User pertama** (tidak ada registrasi publik):
    ```bash
    docker compose exec api node dist/cli.js user:create --email kamu@example.com --name "Nama" --timezone Asia/Jakarta
    ```
    Buka `https://tasks.domainmu.com`, login, lalu **Settings → Hubungkan Telegram**.
-6. **Avatar bot**: di @BotFather → `/setuserpic` → pilih bot → kirim `apps/api/assets/mascot/avatar.png`.
-7. **Backup harian** (14 hari terakhir disimpan di `backups/`, izin 600):
+7. **Avatar bot**: di @BotFather → `/setuserpic` → pilih bot → kirim `apps/api/assets/mascot/avatar.png`.
+8. **Backup harian** (14 hari terakhir disimpan di `backups/`, izin 600):
    ```bash
    crontab -e
    # 15 2 * * * /home/USER/task-tracker/docker/scripts/backup.sh >> /home/USER/task-tracker/backups/backup.log 2>&1
    ```
    Restore: `docker/scripts/restore.sh backups/tasktracker-YYYYmmdd-HHMM.sql.gz` (api dihentikan selama restore). Salin `backups/` ke tempat lain secara berkala (mis. `rclone` ke Google Drive); backup di VPS yang sama tidak melindungi dari VPS hilang.
 
-**Update versi**: `git pull && docker compose up -d --build` (migrasi jalan otomatis).
+**Update versi**: `docker/scripts/deploy.sh` (backup dulu, `git merge --ff-only origin/main`, rebuild, tunggu healthy; migrasi jalan otomatis).
+
+Stack deploy ini (image, nginx, HTTPS, proxy `/api`, backup) diuji di CI pada job `docker` dengan sertifikat self-signed untuk `localhost`.
 **Log**: `docker compose logs -f api` / `web`. **Status**: `docker compose ps` (api punya healthcheck `/healthz`).
 
 ## Test

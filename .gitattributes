@@ -1,0 +1,10 @@
+* text=auto
+# Run on the Linux VPS / in containers: must stay LF even when committed from Windows.
+*.sh text eol=lf
+*.conf text eol=lf
+*.template text eol=lf
+*Dockerfile text eol=lf
+*.yml text eol=lf
+*.png binary
+*.gif binary
+*.woff2 binary

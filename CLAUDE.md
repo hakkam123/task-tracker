@@ -29,7 +29,7 @@ Spesifikasi lengkap: `TASK_TRACKER_SPEC.md`. Kerjakan milestone berurutan; setel
 - Maskot: satu rig di `scripts/build-mascot.mjs` (bagian bernama `az-*`, mood `m-<mood>`), lalu `npm run mascot` → `assets/mascot/rig.svg` (web, dianimasikan `apps/web/src/mascot.css`), pose SVG/PNG, GIF Telegram `apps/api/assets/mascot/*.gif` (dikirim sendAnimation, file_id di-cache), favicon & ikon PWA. Jangan edit hasil generate. Komponen `<Azrael mood>`; reaksi sesaat lewat `mascot.react(mood, ms)` (`lib/mascot.ts`).
 - Menu dropdown (`Menu` di ui.tsx) di-portal ke body dengan posisi fixed, jadi tidak terpotong `overflow-hidden`.
 - PWA: konfigurasi di `apps/web/vite.config.ts` (Workbox). `GET /api/v1/*` NetworkFirst ke cache `tt-api` (dihapus saat logout); offline = read-only (`lib/api.ts` menolak non-GET).
-- Deploy: `docker/compose.yml` (mysql, api, web=nginx, certbot). Template nginx `docker/nginx/default.conf.template` (hanya `${DOMAIN}` yang disubstitusi). Skrip: `docker/scripts/{init-letsencrypt,backup,restore}.sh`.
+- Deploy: `docker/compose.yml` (mysql, api, web=nginx, certbot). Template nginx `docker/nginx/default.conf.template` (hanya `${DOMAIN}` yang disubstitusi). Skrip: `docker/scripts/{preflight,init-letsencrypt,deploy,backup,restore}.sh`. Job CI `docker` menguji stack ini (self-signed `localhost`); `.gitattributes` memaksa LF untuk file yang jalan di Linux.
 
 ## Catatan lingkungan dev (Windows)
 Import modul dingin bisa lambat (antivirus memindai node_modules); server bisa butuh 20–40 detik untuk start pertama.

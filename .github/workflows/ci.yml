@@ -30,3 +30,49 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Deploy stack smoke test: the real images + compose file, with a self-signed cert for "localhost".
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: .env for the stack
+        run: |
+          cp .env.example .env
+          {
+            echo "NODE_ENV=production"
+            echo "SESSION_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
+            echo "MYSQL_ROOT_PASSWORD=ci-root-$(openssl rand -hex 8)"
+            echo "MYSQL_PASSWORD=ci-app-$(openssl rand -hex 8)"
+            echo "DOMAIN=localhost"
+          } >> .env
+      - name: Self-signed cert where certbot would put it
+        run: |
+          mkdir -p docker/certs/live/localhost
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=localhost \
+            -keyout docker/certs/live/localhost/privkey.pem -out docker/certs/live/localhost/fullchain.pem
+      - run: docker compose config --quiet
+      - run: docker compose up -d --build --wait web
+      - name: nginx config is valid
+        run: docker compose exec -T web nginx -t
+      - name: Smoke over HTTPS
+        run: |
+          set -e
+          curl -fsSk https://localhost/ | grep -q '<div id="root">'
+          curl -fsSk https://localhost/calendar | grep -q '<div id="root">'          # SPA fallback
+          curl -fsSk https://localhost/manifest.webmanifest | grep -q '"short_name": *"Azrael"'
+          curl -fsSk -o /dev/null https://localhost/sw.js
+          test "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost/api/v1/auth/me)" = 401  # proxied to api
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/tasks)" = 301             # http -> https
+          curl -sIk https://localhost/ | grep -qi '^strict-transport-security'
+          docker compose exec -T api node dist/cli.js user:create --email ci@example.com --name CI --password ci-password-123
+          code=$(curl -sk -o /dev/null -w '%{http_code}' -H 'content-type: application/json' \
+            -d '{"email":"ci@example.com","password":"ci-password-123"}' https://localhost/api/v1/auth/login)
+          test "$code" = 200
+      - name: Backup script produces a valid dump
+        run: |
+          docker/scripts/backup.sh
+          ls -l backups/
+          gzip -dc backups/tasktracker-*.sql.gz | grep -q 'CREATE TABLE `tasks`'
+      - if: failure()
+        run: docker compose logs --no-color
