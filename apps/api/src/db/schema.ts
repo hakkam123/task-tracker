@@ -74,6 +74,24 @@ export const channelIdentities = mysqlTable(
   (t) => [uniqueIndex('channel_identities_channel_ext_uq').on(t.channel, t.externalId)],
 );
 
+/** One-time 6-digit codes shown in the web app to link a chat account. */
+export const pairingCodes = mysqlTable(
+  'pairing_codes',
+  {
+    id: pk(),
+    userId: fk('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    channel: mysqlEnum('channel', CHANNELS).notNull(),
+    /** sha256 of the code. */
+    codeHash: varchar('code_hash', { length: 64 }).notNull(),
+    expiresAt: ts('expires_at').notNull(),
+    usedAt: ts('used_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('pairing_codes_hash_idx').on(t.codeHash)],
+);
+
 export const projects = mysqlTable(
   'projects',
   {

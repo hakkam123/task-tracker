@@ -2,14 +2,17 @@
 
 Tracker tugas pribadi: tangkap task lewat Telegram/WhatsApp, diingatkan otomatis, pantau di dashboard PWA. Spesifikasi: [TASK_TRACKER_SPEC.md](TASK_TRACKER_SPEC.md).
 
-**Status:** M1 (fondasi backend) selesai. Bot, reminder, dan dashboard menyusul.
+**Status:** M1 (backend) dan M2 (parser + bot Telegram) selesai. Reminder (M3) dan dashboard (M4) menyusul.
+
+![Azrael, maskot bot](assets/mascot/sheet.png)
 
 ## Struktur
 
 ```
 apps/api          Fastify + Drizzle (MySQL). Modul: auth, tasks, projects, settings, dashboard
 apps/web          React PWA (M4)
-packages/shared   Skema zod + tipe DTO yang dipakai API dan web
+assets/mascot     Maskot Azrael (SVG, hasil `npm run mascot`)
+packages/shared   Skema zod, tipe DTO, parser tanggal Indonesia (dipakai API dan web)
 docker/           Dockerfile api, compose
 docs/adr/         Catatan keputusan arsitektur
 ```
@@ -28,6 +31,42 @@ npm run dev:api                           # http://localhost:3000/healthz
 ```
 
 Tidak ada registrasi publik; user dibuat lewat CLI. Ganti password: `npm run user:create` tidak bisa menimpa, gunakan `npx tsx --env-file=.env apps/api/src/cli.ts user:password --email ...`.
+
+## Bot Telegram (Azrael 🦉)
+
+1. Buka [@BotFather](https://t.me/BotFather) → `/newbot`. Nama: `Azrael`, username mis. `azraelbot` (harus diakhiri "bot"; kalau sudah dipakai, coba `azrael_task_bot`).
+2. Salin token ke `.env` → `TELEGRAM_BOT_TOKEN=...`, lalu jalankan ulang `npm run dev:api`. Bot memakai long polling, jadi tidak butuh domain.
+3. Foto profil: di BotFather `/setuserpic`, kirim `apps/api/assets/mascot/avatar.png`.
+4. Hubungkan akunmu: `npm run pair:code -- --email kamu@example.com`, lalu kirim 6 digit kodenya ke bot (berlaku 10 menit). Nanti (M4) kode ini dibuat dari halaman Settings di web. Chat yang belum terhubung diabaikan.
+5. Kirim pesan biasa untuk membuat task:
+
+```
+besok jam 3 sore kirim laporan #kerja !tinggi
+```
+
+| Token | Contoh |
+|---|---|
+| Hari | `hari ini`, `besok`, `lusa`, `senin`, `jumat depan`, `minggu depan`, `bulan depan`, `tgl 25` |
+| Tanggal | `20 des`, `20 desember 2027`, `20/12`, `20-12-27` |
+| Jam | `jam 3 sore`, `jam 15`, `15.30`, `pukul 9`, `besok pagi`, `nanti sore` |
+| Relatif | `dalam 2 jam`, `30 menit lagi`, `3 hari lagi` |
+| Project | `#kerja` (dibuat otomatis kalau belum ada; bisa dimatikan di settings) |
+| Prioritas | `!tinggi`/`!1`, `!rendah`/`!3` |
+
+Aturan tebakan (selalu terlihat di pesan konfirmasi): tanggal tanpa jam → 09:00; jam tanpa tanggal → hari ini, atau besok kalau sudah lewat; `jam 1`–`jam 6` tanpa keterangan → sore; `jam 12 malam` → 23:59; `senin` saat hari ini Senin → Senin depan, kecuali jamnya masih di depan. Input yang ambigu (`jam 12 pagi`, `jam 2 malam`, dua tanggal sekaligus) membuat bot bertanya balik.
+
+Perintah: `/today`, `/list [project]`, `/overdue`, `/inbox`, `/projects`, `/done <id>`, `/doing <id>`, `/snooze <id> <1h|30m|2d|besok|senin jam 9>`, `/edit <id> <teks baru>`, `/del <id>`, `/help`. Pesan konfirmasi punya tombol Selesai / Kerjakan / 1 jam / Besok.
+
+### Fallback LLM (opsional, Groq gratis)
+
+Kalau pesan berisi waktu yang tidak dikenali parser (mis. "sebelum maghrib", "akhir pekan") atau ambigu, bot bisa bertanya ke LLM lalu **meminta konfirmasi** sebelum menyimpan. Ambil key gratis di https://console.groq.com/keys, lalu di `.env`:
+
+```
+LLM_FALLBACK=on
+GROQ_API_KEY=gsk_...
+```
+
+Pesan yang sudah dipahami parser tidak pernah dikirim ke Groq. Lihat [ADR 0002](docs/adr/0002-llm-fallback-groq.md).
 
 ## Menjalankan dengan Docker Compose
 
@@ -67,4 +106,7 @@ Semua route kecuali `auth/login` butuh cookie sesi (`tt_session`, httpOnly, sign
 | GET/PATCH/DELETE | `/projects/:id` | PATCH `{name?, color?, archived?}`; DELETE memindah task ke Inbox |
 | GET | `/dashboard/summary` | pending, due hari ini, overdue, inbox, selesai minggu ini, 5 upcoming |
 | GET/PATCH | `/settings` | zona waktu, jam digest, offset reminder, quiet hours, auto-buat project |
+| GET | `/channels` | chat yang terhubung |
+| POST | `/channels/pair` | `{channel:"telegram"\|"whatsapp"}` → kode 6 digit, berlaku 10 menit |
+| DELETE | `/channels/:id` | putuskan chat |
 | GET | `/healthz` | cek DB |

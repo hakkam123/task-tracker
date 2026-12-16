@@ -4,13 +4,18 @@
  *   npm run user:create -- --email you@example.com --name "Nama" [--password ...] [--timezone Asia/Jakarta]
  *   npm run db:migrate
  *   node dist/cli.js user:password --email you@example.com
+ *   npm run pair:code -- --email you@example.com [--channel telegram]   (until the web Settings page exists)
  */
 import { parseArgs } from 'node:util';
 import { createInterface } from 'node:readline/promises';
 import { z } from 'zod';
 import { timezoneSchema } from '@tt/shared';
 import { createDb, runMigrations } from './db/client.js';
+import { eq } from 'drizzle-orm';
+import { CHANNELS } from '@tt/shared';
+import { users } from './db/schema.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { PairingService } from './modules/channels/pairing.service.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
@@ -34,6 +39,7 @@ const { values } = parseArgs({
     name: { type: 'string' },
     password: { type: 'string' },
     timezone: { type: 'string' },
+    channel: { type: 'string', default: 'telegram' },
   },
 });
 
@@ -66,8 +72,18 @@ try {
       if (!ok) process.exitCode = 1;
       break;
     }
+    case 'pair:code': {
+      const email = z.email().parse(values.email).toLowerCase();
+      const channel = z.enum(CHANNELS).parse(values.channel);
+      const user = await db.query.users.findFirst({ where: eq(users.email, email) });
+      if (!user) throw new Error(`User ${email} tidak ditemukan`);
+      const { code, expiresAt } = await new PairingService(db).createCode(user.id, channel);
+      console.log(`Kode pairing ${channel}: ${code}  (berlaku sampai ${new Date(expiresAt).toLocaleString('id-ID')})`);
+      console.log('Kirim kode itu ke bot.');
+      break;
+    }
     default:
-      console.log('Perintah: migrate | user:create | user:password');
+      console.log('Perintah: migrate | user:create | user:password | pair:code');
       process.exitCode = 1;
   }
 } catch (err) {

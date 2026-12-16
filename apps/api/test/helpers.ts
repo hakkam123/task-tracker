@@ -18,7 +18,7 @@ export function testConfig(overrides: Partial<Record<string, string>> = {}): Con
   });
 }
 
-const TABLES = ['task_events', 'reminders', 'tasks', 'projects', 'channel_identities', 'sessions', 'settings', 'users'];
+const TABLES = ['pairing_codes', 'task_events', 'reminders', 'tasks', 'projects', 'channel_identities', 'sessions', 'settings', 'users'];
 
 export async function resetDb(db: Db) {
   await db.execute(sql`SET FOREIGN_KEY_CHECKS = 0`);

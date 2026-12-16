@@ -11,7 +11,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=../../.env src/cli.ts migrate",
-    "user:create": "tsx --env-file-if-exists=../../.env src/cli.ts user:create"
+    "user:create": "tsx --env-file-if-exists=../../.env src/cli.ts user:create",
+    "pair:code": "tsx --env-file-if-exists=../../.env src/cli.ts pair:code"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
@@ -21,6 +22,7 @@
     "@tt/shared": "*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",
+    "grammy": "^1.48.0",
     "luxon": "^3.7.2",
     "mysql2": "^3.27.0",
     "pino": "^10.4.0",

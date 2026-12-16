@@ -17,6 +17,8 @@ import { settingsRoutes } from './modules/settings/settings.routes.js';
 import { TasksService } from './modules/tasks/tasks.service.js';
 import { taskRoutes } from './modules/tasks/tasks.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
+import { PairingService } from './modules/channels/pairing.service.js';
+import { channelRoutes } from './modules/channels/channels.routes.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -33,6 +35,7 @@ export interface Services {
   projects: ProjectsService;
   tasks: TasksService;
   settings: SettingsService;
+  pairing: PairingService;
 }
 
 export function createServices(db: Db, config: Config, now?: () => Date): Services {
@@ -41,6 +44,7 @@ export function createServices(db: Db, config: Config, now?: () => Date): Servic
     projects: new ProjectsService(db),
     tasks: new TasksService(db, now),
     settings: new SettingsService(db),
+    pairing: new PairingService(db, now),
   };
 }
 
@@ -116,6 +120,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
         await priv.register(projectRoutes, { prefix: '/projects' });
         await priv.register(dashboardRoutes, { prefix: '/dashboard' });
         await priv.register(settingsRoutes, { prefix: '/settings' });
+        await priv.register(channelRoutes, { prefix: '/channels' });
       });
     },
     { prefix: '/api/v1' },

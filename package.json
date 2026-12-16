@@ -17,10 +17,13 @@
     "test": "npm run test --workspaces --if-present",
     "db:generate": "npm run db:generate -w @tt/api",
     "db:migrate": "npm run db:migrate -w @tt/api",
-    "user:create": "npm run user:create -w @tt/api --"
+    "user:create": "npm run user:create -w @tt/api --",
+    "pair:code": "npm run pair:code -w @tt/api --",
+    "mascot": "node scripts/build-mascot.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",

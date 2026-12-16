@@ -23,6 +23,7 @@ WORKDIR /app
 COPY --from=deps /repo/node_modules ./node_modules
 COPY --from=build /repo/apps/api/dist ./dist
 COPY --from=build /repo/apps/api/drizzle ./drizzle
+COPY apps/api/assets ./assets
 COPY apps/api/package.json ./package.json
 USER node
 EXPOSE 3000

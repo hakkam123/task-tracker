@@ -44,6 +44,10 @@ export class AuthService {
     });
   }
 
+  async getUser(id: number): Promise<UserRow | undefined> {
+    return this.db.query.users.findFirst({ where: eq(users.id, id) });
+  }
+
   async setPassword(email: string, password: string) {
     const passwordHash = await hash(password);
     const [res] = await this.db

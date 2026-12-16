@@ -19,6 +19,13 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(5),
+
+  /** From @BotFather. Empty = Telegram bot disabled. */
+  TELEGRAM_BOT_TOKEN: z.string().default(''),
+  /** Ask an LLM when the rule-based parser cannot read a message. */
+  LLM_FALLBACK: z.enum(['on', 'off']).default('off'),
+  GROQ_API_KEY: z.string().default(''),
+  GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
 });
 
 export type Config = z.infer<typeof envSchema>;
@@ -28,6 +35,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`);
     throw new Error(`Invalid environment:\n${lines.join('\n')}`);
+  }
+  if (parsed.data.LLM_FALLBACK === 'on' && !parsed.data.GROQ_API_KEY) {
+    throw new Error('Invalid environment:\n  GROQ_API_KEY wajib diisi bila LLM_FALLBACK=on');
   }
   return parsed.data;
 }
