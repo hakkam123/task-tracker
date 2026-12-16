@@ -1,0 +1,30 @@
+{
+  "name": "task-tracker",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w @tt/api",
+    "build": "npm run build -w @tt/api",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate -w @tt/api",
+    "db:migrate": "npm run db:migrate -w @tt/api",
+    "user:create": "npm run user:create -w @tt/api --"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

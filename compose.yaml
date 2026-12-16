@@ -1,0 +1,4 @@
+# Lets `docker compose up` work from the repo root. Real definitions live in docker/compose.yml.
+include:
+  - path: docker/compose.yml
+    env_file: .env
