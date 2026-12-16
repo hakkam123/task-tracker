@@ -181,6 +181,10 @@ export const settings = mysqlTable('settings', {
   quietHours: json('quiet_hours').$type<QuietHours | null>(),
   /** What to do with an unknown "#project" from chat: create it, or ask first. */
   autoCreateProjects: boolean('auto_create_projects').notNull().default(true),
+  /** Local date (yyyy-MM-dd) of the last daily digest; claimed atomically so it is sent once per day. */
+  lastDigestOn: varchar('last_digest_on', { length: 10 }),
+  /** Local date of the last weekly review. */
+  lastWeeklyOn: varchar('last_weekly_on', { length: 10 }),
 });
 
 export type UserRow = typeof users.$inferSelect;
@@ -188,3 +192,4 @@ export type ProjectRow = typeof projects.$inferSelect;
 export type TaskRow = typeof tasks.$inferSelect;
 export type TaskEventRow = typeof taskEvents.$inferSelect;
 export type SettingsRow = typeof settings.$inferSelect;
+export type ReminderRow = typeof reminders.$inferSelect;

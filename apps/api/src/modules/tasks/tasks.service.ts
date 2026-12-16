@@ -186,15 +186,18 @@ export class TasksService {
       }
 
       const now = this.now();
+      let changed = false;
       if (Object.keys(patch).length > 0) {
         await tx.update(tasks).set({ ...patch, updatedAt: now }).where(eq(tasks.id, id));
         await this.logEvent(tx, id, 'edited', { source, changes });
+        changed = true;
       }
       if (input.status !== undefined && input.status !== before.status) {
         await this.applyStatus(tx, before, input.status, source);
+        changed = true;
       }
       const task = await this.reload(id, tx);
-      if (task.updatedAt.getTime() !== before.updatedAt.getTime()) await this.notify(task, tx);
+      if (changed) await this.notify(task, tx);
       return toTaskDto(task);
     });
   }

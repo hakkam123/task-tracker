@@ -1,5 +1,5 @@
 import { createHash, randomInt } from 'node:crypto';
-import { and, desc, eq, gt, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { Channel } from '@tt/shared';
 import type { Db } from '../../db/client.js';
 import { channelIdentities, pairingCodes } from '../../db/schema.js';
@@ -101,6 +101,15 @@ export class PairingService {
   /** Verified chats of a user on one channel (used by reminders). */
   async chatsOf(userId: number, channel: Channel): Promise<string[]> {
     return (await this.list(userId)).filter((i) => i.channel === channel && i.verifiedAt).map((i) => i.externalId);
+  }
+
+  async usersWithChats(channels: Channel[]): Promise<number[]> {
+    if (channels.length === 0) return [];
+    const rows = await this.db
+      .selectDistinct({ userId: channelIdentities.userId })
+      .from(channelIdentities)
+      .where(and(inArray(channelIdentities.channel, channels), isNotNull(channelIdentities.verifiedAt)));
+    return rows.map((r) => r.userId);
   }
 
   async unlink(userId: number, id: number): Promise<void> {

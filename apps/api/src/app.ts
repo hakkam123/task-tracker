@@ -19,6 +19,7 @@ import { taskRoutes } from './modules/tasks/tasks.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { PairingService } from './modules/channels/pairing.service.js';
 import { channelRoutes } from './modules/channels/channels.routes.js';
+import { ReminderPlanner } from './modules/reminders/planner.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -39,10 +40,13 @@ export interface Services {
 }
 
 export function createServices(db: Db, config: Config, now?: () => Date): Services {
+  const tasks = new TasksService(db, now);
+  // Every task change re-plans its reminders in the same transaction.
+  tasks.addListener(new ReminderPlanner(now));
   return {
     auth: new AuthService(db, config.SESSION_TTL_DAYS),
     projects: new ProjectsService(db),
-    tasks: new TasksService(db, now),
+    tasks,
     settings: new SettingsService(db),
     pairing: new PairingService(db, now),
   };

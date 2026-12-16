@@ -15,6 +15,13 @@
       "when": 1797401618203,
       "tag": "0001_pairing_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797403122022,
+      "tag": "0002_digest_markers",
+      "breakpoints": true
     }
   ]
 }

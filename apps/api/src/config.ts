@@ -20,6 +20,8 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   LOGIN_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).default(5),
 
+  /** How often the reminder worker polls the database. */
+  REMINDER_POLL_SECONDS: z.coerce.number().int().min(5).max(600).default(30),
   /** From @BotFather. Empty = Telegram bot disabled. */
   TELEGRAM_BOT_TOKEN: z.string().default(''),
   /** Ask an LLM when the rule-based parser cannot read a message. */

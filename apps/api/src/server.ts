@@ -5,6 +5,8 @@ import type { ChannelAdapter } from './modules/channels/channel.js';
 import { TelegramAdapter } from './modules/channels/telegram.adapter.js';
 import { ChatService } from './modules/chat/chat.service.js';
 import { GroqTaskLlm } from './modules/chat/llm.js';
+import { ChannelNotifier } from './modules/reminders/notifier.js';
+import { ReminderWorker } from './modules/reminders/worker.js';
 
 const config = loadConfig();
 const { db, pool } = createDb(config.DATABASE_URL);
@@ -31,6 +33,15 @@ for (const adapter of adapters) {
 }
 log.info({ channels: adapters.map((a) => a.channel), llmFallback: !!llm }, 'chat ready');
 
+// ---- reminders (DB-polling worker, restart-safe) ----
+const worker = new ReminderWorker({
+  db,
+  ...app.services,
+  notifier: new ChannelNotifier(adapters, app.services.pairing),
+  log: log.child({ mod: 'reminders' }),
+});
+worker.start(config.REMINDER_POLL_SECONDS * 1000);
+
 // Housekeeping: drop expired sessions once an hour.
 const sessionSweep = setInterval(() => {
   app.services.auth.purgeExpiredSessions().catch((err) => log.warn({ err }, 'session sweep failed'));
@@ -40,6 +51,7 @@ sessionSweep.unref();
 const shutdown = async (signal: string) => {
   log.info({ signal }, 'shutting down');
   clearInterval(sessionSweep);
+  await worker.stop();
   await Promise.allSettled(adapters.map((a) => a.stop()));
   await app.close();
   await pool.end();

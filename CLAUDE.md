@@ -5,7 +5,7 @@ Spesifikasi lengkap: `TASK_TRACKER_SPEC.md`. Kerjakan milestone berurutan; setel
 ## Status milestone
 - [x] M1 — Fondasi backend
 - [x] M2 — Parser + Telegram (bot: azraelbot, maskot burung hantu "Azrael")
-- [ ] M3 — Reminder
+- [x] M3 — Reminder
 - [ ] M4 — Dashboard
 - [ ] M5 — PWA & deploy
 - [ ] M6 — WhatsApp
@@ -23,6 +23,7 @@ Spesifikasi lengkap: `TASK_TRACKER_SPEC.md`. Kerjakan milestone berurutan; setel
 - Logika chat ada di `ChatService` dan hanya melihat `ChannelAdapter`; adapter tidak menyentuh DB.
 - Parser tanggal di `packages/shared/src/parser.ts` (dipakai bot dan nanti quick-add web). Tambah kasus test untuk setiap aturan baru.
 - LLM (Groq) hanya fallback dan selalu minta konfirmasi (ADR 0002).
+- Reminder: `ReminderPlanner` (listener TasksService) menulis baris `reminders`; `ReminderWorker` polling DB, klaim atomik, stale claim dilepas setelah 2 menit. Jangan pakai timer di memori untuk jadwal.
 - Maskot: edit `scripts/build-mascot.mjs`, lalu `npm run mascot`. Jangan edit PNG/SVG hasil generate.
 
 ## Catatan lingkungan dev (Windows)

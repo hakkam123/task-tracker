@@ -2,7 +2,7 @@
 
 Tracker tugas pribadi: tangkap task lewat Telegram/WhatsApp, diingatkan otomatis, pantau di dashboard PWA. Spesifikasi: [TASK_TRACKER_SPEC.md](TASK_TRACKER_SPEC.md).
 
-**Status:** M1 (backend) dan M2 (parser + bot Telegram) selesai. Reminder (M3) dan dashboard (M4) menyusul.
+**Status:** M1 (backend), M2 (parser + bot Telegram), M3 (reminder) selesai. Dashboard (M4) menyusul.
 
 ![Azrael, maskot bot](assets/mascot/sheet.png)
 
@@ -67,6 +67,22 @@ GROQ_API_KEY=gsk_...
 ```
 
 Pesan yang sudah dipahami parser tidak pernah dikirim ke Groq. Lihat [ADR 0002](docs/adr/0002-llm-fallback-groq.md).
+
+## Reminder
+
+Dikirim lewat bot (Telegram dulu, WhatsApp bila hanya itu yang terhubung). Semua jadwal disimpan di tabel `reminders`; worker memeriksa database tiap 30 detik (`REMINDER_POLL_SECONDS`), jadi restart server tidak menghilangkan reminder.
+
+| Jenis | Kapan |
+|---|---|
+| Sebelum tenggat | sesuai `defaultReminderOffsets` di settings (default: H-1 jam 09:00 dan 1 jam sebelum) |
+| Tepat waktu | kalau semua offset sudah lewat (mis. task dibuat mepet, atau habis di-snooze) |
+| Overdue nudge | +24, +48, +72 jam setelah tenggat bila belum selesai; setelah itu masuk rekap mingguan |
+| Digest harian | jam `dailyDigestTime` (default 07:00): tenggat hari ini, yang terlewat, isi Inbox |
+| Rekap mingguan | Minggu 19:00: selesai vs terbuka, task yang sudah diingatkan 3×, Inbox |
+
+Semua pesan punya tombol Selesai / Kerjakan / 1 jam / Besok. Reminder yang jatuh di `quietHours` ditunda sampai jam tenang selesai. Gagal kirim dicoba ulang (1, 5, 15 menit; maksimal 4 percobaan), error tersimpan di kolom `reminders.error`.
+
+Jaminan: tiap reminder diklaim atomik (`UPDATE ... WHERE claimed_at IS NULL`), jadi dua proses tidak pernah mengirim baris yang sama. Klaim milik proses yang mati di tengah pengiriman dilepas setelah 2 menit. Satu-satunya kemungkinan dobel: proses mati tepat setelah Telegram menerima pesan tapi sebelum `sent_at` tertulis.
 
 ## Menjalankan dengan Docker Compose
 
