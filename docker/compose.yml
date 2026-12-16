@@ -27,7 +27,9 @@ services:
     env_file: ../.env
     environment:
       NODE_ENV: production
-      DATABASE_URL: mysql://${MYSQL_USER:-tasktracker}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-tasktracker}
+      # MySQL 8.4 authenticates with caching_sha2_password; without TLS mysql2 must fetch the server's
+      # RSA key. Fine here: api <-> mysql traffic never leaves the private compose network.
+      DATABASE_URL: mysql://${MYSQL_USER:-tasktracker}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-tasktracker}?allowPublicKeyRetrieval=true
       RUN_MIGRATIONS: "true"
       # Behind nginx + HTTPS the session cookie must be Secure.
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
