@@ -10,21 +10,24 @@ import {
   Moon,
   Settings,
   Sun,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import avatarUrl from '@mascot/avatar.svg';
 import { initials } from '@/lib/format';
+import { useMascotMood, type Mood } from '@/lib/mascot';
+import { useOnline } from '@/lib/online';
 import { useAuthMutations, useMe, useSettingsMutation, useSummary } from '@/lib/queries';
 import { useTheme } from '@/lib/theme';
+import { Azrael } from './Azrael';
 import { useToast } from './toast';
 import { CountBadge, cx, IconButton, Menu, MenuItem } from './ui';
 
 export const INDONESIA_TZ = [
-  { value: 'Asia/Jakarta', label: 'WIB · Asia/Jakarta' },
-  { value: 'Asia/Makassar', label: 'WITA · Asia/Makassar' },
-  { value: 'Asia/Jayapura', label: 'WIT · Asia/Jayapura' },
+  { value: 'Asia/Jakarta', label: 'WIB · Jakarta' },
+  { value: 'Asia/Makassar', label: 'WITA · Makassar' },
+  { value: 'Asia/Jayapura', label: 'WIT · Jayapura' },
 ];
 
 interface NavItem {
@@ -35,37 +38,77 @@ interface NavItem {
   soon?: boolean;
 }
 
+const TIPS = [
+  <>
+    Kirim <b>besok jam 3 rapat #kerja</b> ke bot. Aku yang catat.
+  </>,
+  <>
+    Tulis <b>!tinggi</b> biar aku tahu itu penting.
+  </>,
+  <>
+    Balas reminder dengan <b>snooze 1j</b> kalau belum sempat.
+  </>,
+];
+
+/** Azrael in the sidebar: always on screen, so every reaction (a task done anywhere) shows up here. */
+function Buddy() {
+  const { data: s } = useSummary();
+  const c = s?.counts;
+  const base: Mood = !c ? 'idle' : c.overdue > 0 ? 'alert' : c.pending === 0 ? 'sleep' : 'idle';
+  const { mood, nonce } = useMascotMood(base);
+  const [tip] = useState(() => Math.floor(Math.random() * TIPS.length));
+
+  const line =
+    mood === 'celebrate' ? (
+      <>Yeay, satu beres!</>
+    ) : c && c.overdue > 0 ? (
+      <>
+        Psst, ada <b>{c.overdue}</b> yang lewat tenggat.
+      </>
+    ) : c && c.pending === 0 ? (
+      <>Kosong. Aku tidur dulu ya.</>
+    ) : (
+      TIPS[tip]
+    );
+
+  return (
+    <div className="relative mx-3 mb-3 flex items-end gap-1">
+      <Azrael key={nonce} mood={mood} size={76} follow className="shrink-0" />
+      <p className="sticker relative mb-8 flex-1 rounded-2xl rounded-bl-sm px-3 py-2 text-xs leading-snug text-fg" aria-live="polite">
+        {line}
+      </p>
+    </div>
+  );
+}
+
 function Sidebar({ collapsed, onCollapse, onNavigate }: { collapsed: boolean; onCollapse?: () => void; onNavigate?: () => void }) {
   const { data: summary } = useSummary();
   const overdue = summary?.counts.overdue ?? 0;
   const inbox = summary?.counts.inbox ?? 0;
 
-  const sections: { title: string; items: NavItem[] }[] = [
+  const items: NavItem[] = [
+    { to: '/', label: 'Dashboard', icon: <LayoutDashboard className="size-5" /> },
     {
-      title: 'Utama',
-      items: [
-        { to: '/', label: 'Dashboard', icon: <LayoutDashboard className="size-5" /> },
-        {
-          to: '/tasks',
-          label: 'Tasks',
-          icon: <ListTodo className="size-5" />,
-          badge: overdue > 0 ? <CountBadge tone="red">{overdue}</CountBadge> : inbox > 0 ? <CountBadge tone="muted">{inbox}</CountBadge> : null,
-        },
-        { to: '/projects', label: 'Projects', icon: <FolderKanban className="size-5" /> },
-        { to: '/calendar', label: 'Calendar', icon: <CalendarDays className="size-5" />, soon: true },
-      ],
+      to: '/tasks',
+      label: 'Tasks',
+      icon: <ListTodo className="size-5" />,
+      badge: overdue > 0 ? <CountBadge tone="red">{overdue}</CountBadge> : inbox > 0 ? <CountBadge tone="muted">{inbox}</CountBadge> : null,
     },
-    { title: 'Akun', items: [{ to: '/settings', label: 'Settings', icon: <Settings className="size-5" /> }] },
+    { to: '/projects', label: 'Projects', icon: <FolderKanban className="size-5" /> },
+    { to: '/calendar', label: 'Calendar', icon: <CalendarDays className="size-5" /> },
+    { to: '/settings', label: 'Settings', icon: <Settings className="size-5" /> },
   ];
 
   return (
     <div className="flex h-full flex-col">
-      <div className={cx('flex h-18 items-center gap-3 px-5', collapsed && 'justify-center px-0')}>
-        <img src={avatarUrl} alt="" className="size-10 shrink-0" />
+      <div className={cx('flex h-20 items-center gap-2.5 px-5', collapsed && 'justify-center px-0')}>
+        <img src="/favicon.svg" alt="" className="size-11 shrink-0 rounded-full border-2 border-ink" />
         {!collapsed && (
-          <div className="min-w-0 leading-tight">
-            <p className="text-lg font-extrabold tracking-tight text-brand-700 dark:text-brand-300">Azrael</p>
-            <p className="text-xs font-medium text-amber-600 dark:text-amber-400">task tracker</p>
+          <div className="min-w-0 leading-none">
+            <p className="text-2xl font-extrabold tracking-tight text-fg">azrael</p>
+            <p className="mt-1 inline-block -rotate-2 rounded-md border-2 border-ink bg-sun px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-on-accent uppercase">
+              task tracker
+            </p>
           </div>
         )}
         {onCollapse && !collapsed && (
@@ -80,71 +123,52 @@ function Sidebar({ collapsed, onCollapse, onNavigate }: { collapsed: boolean; on
         </IconButton>
       )}
 
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-2" aria-label="Navigasi utama">
-        {sections.map((s) => (
-          <div key={s.title}>
-            {!collapsed && (
-              <p className="mb-2 flex items-center gap-3 px-3 text-xs font-semibold uppercase tracking-wider text-muted">
-                {s.title}
-                <span className="h-px flex-1 bg-line" />
-              </p>
-            )}
-            <ul className="space-y-1">
-              {s.items.map((item) => (
-                <li key={item.to}>
-                  {item.soon ? (
-                    <span
-                      className={cx('flex h-11 cursor-not-allowed items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted/60', collapsed && 'justify-center')}
-                      title={`${item.label} (segera)`}
-                    >
-                      {item.icon}
-                      {!collapsed && (
-                        <>
-                          {item.label}
-                          <span className="ml-auto rounded-md bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">Segera</span>
-                        </>
-                      )}
-                    </span>
-                  ) : (
-                    <NavLink
-                      to={item.to}
-                      end={item.to === '/'}
-                      onClick={onNavigate}
-                      title={collapsed ? item.label : undefined}
-                      className={({ isActive }) =>
-                        cx(
-                          'flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
-                          collapsed && 'justify-center',
-                          isActive
-                            ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25'
-                            : 'text-fg hover:bg-surface-2',
-                        )
-                      }
-                    >
-                      {item.icon}
-                      {!collapsed && (
-                        <>
-                          <span>{item.label}</span>
-                          {item.badge && <span className="ml-auto">{item.badge}</span>}
-                        </>
-                      )}
-                    </NavLink>
+      <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Navigasi utama">
+        <ul className="space-y-1.5">
+          {items.map((item) => (
+            <li key={item.to}>
+              {item.soon ? (
+                <span
+                  className={cx('flex h-11 cursor-not-allowed items-center gap-3 rounded-xl px-3 text-[15px] font-semibold text-muted/70', collapsed && 'justify-center')}
+                  title={`${item.label} (segera)`}
+                >
+                  {item.icon}
+                  {!collapsed && (
+                    <>
+                      {item.label}
+                      <span className="ml-auto rounded-md border-2 border-dashed border-muted/60 px-1.5 text-[10px] font-bold uppercase">segera</span>
+                    </>
                   )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+                </span>
+              ) : (
+                <NavLink
+                  to={item.to}
+                  end={item.to === '/'}
+                  onClick={onNavigate}
+                  title={collapsed ? item.label : undefined}
+                  className={({ isActive }) =>
+                    cx(
+                      'flex h-11 items-center gap-3 rounded-xl border-2 px-3 text-[15px] font-bold transition-[background-color,transform] duration-150',
+                      collapsed && 'justify-center',
+                      isActive ? 'border-ink bg-sun text-on-accent shadow-[3px_3px_0_var(--shadow)]' : 'border-transparent text-fg hover:bg-surface-2',
+                    )
+                  }
+                >
+                  {item.icon}
+                  {!collapsed && (
+                    <>
+                      <span>{item.label}</span>
+                      {item.badge && <span className="ml-auto">{item.badge}</span>}
+                    </>
+                  )}
+                </NavLink>
+              )}
+            </li>
+          ))}
+        </ul>
       </nav>
 
-      {!collapsed && (
-        <div className="m-3 rounded-2xl bg-brand-50 p-4 text-xs text-brand-900 dark:bg-brand-900/30 dark:text-brand-200">
-          <p className="font-semibold">Tips</p>
-          <p className="mt-1 leading-relaxed">
-            Kirim <span className="font-mono">besok jam 3 sore laporan #kerja</span> ke bot Telegram untuk menambah task dari mana saja.
-          </p>
-        </div>
-      )}
+      {!collapsed && <Buddy />}
     </div>
   );
 }
@@ -156,15 +180,21 @@ function Header({ onOpenNav }: { onOpenNav: () => void }) {
   const { logout } = useAuthMutations();
   const navigate = useNavigate();
   const toast = useToast();
+  const online = useOnline();
 
   const tz = me?.timezone ?? 'Asia/Jakarta';
   const options = INDONESIA_TZ.some((o) => o.value === tz) ? INDONESIA_TZ : [...INDONESIA_TZ, { value: tz, label: tz }];
 
   return (
-    <header className="sticky top-0 z-20 flex h-18 items-center gap-3 border-b border-line bg-surface/85 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-20 flex h-18 items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
       <IconButton label="Buka menu" className="lg:hidden" onClick={onOpenNav}>
         <MenuIcon className="size-5" />
       </IconButton>
+      {!online && (
+        <span className="sticker-sm flex items-center gap-2 bg-surface-2 px-3 py-1.5 text-xs font-bold text-fg" role="status">
+          <WifiOff className="size-4" aria-hidden /> Offline · data terakhir, hanya baca
+        </span>
+      )}
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <label className="sr-only" htmlFor="tz">
           Zona waktu
@@ -172,13 +202,11 @@ function Header({ onOpenNav }: { onOpenNav: () => void }) {
         <select
           id="tz"
           value={tz}
+          disabled={!online}
           onChange={(e) =>
-            saveSettings.mutate(
-              { timezone: e.target.value },
-              { onSuccess: () => toast.success('Zona waktu diperbarui'), onError: toast.error },
-            )
+            saveSettings.mutate({ timezone: e.target.value }, { onSuccess: () => toast.success('Zona waktu diperbarui'), onError: toast.error })
           }
-          className="h-10 cursor-pointer rounded-xl border border-line bg-surface px-3 text-sm font-medium text-fg focus:border-brand-500 focus:outline-none"
+          className="sticker-sm h-10 cursor-pointer bg-surface px-2.5 text-sm font-bold text-fg focus:outline-none"
         >
           {options.map((o) => (
             <option key={o.value} value={o.value}>
@@ -186,16 +214,22 @@ function Header({ onOpenNav }: { onOpenNav: () => void }) {
             </option>
           ))}
         </select>
-        <IconButton label={theme === 'dark' ? 'Mode terang' : 'Mode gelap'} onClick={toggle}>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+          title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+          className="sticker-sm press flex size-10 cursor-pointer items-center justify-center bg-surface text-fg"
+        >
           {theme === 'dark' ? <Sun className="size-5" /> : <Moon className="size-5" />}
-        </IconButton>
+        </button>
         <Menu
           trigger={(p) => (
             <button
               type="button"
               {...p}
               aria-label="Menu akun"
-              className="flex size-10 cursor-pointer items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white ring-2 ring-brand-100 transition hover:bg-brand-700 dark:ring-brand-900"
+              className="sticker-sm press flex size-10 cursor-pointer items-center justify-center rounded-full bg-grape text-sm font-extrabold text-on-accent"
             >
               {initials(me?.name ?? '?')}
             </button>
@@ -203,8 +237,8 @@ function Header({ onOpenNav }: { onOpenNav: () => void }) {
         >
           {(close) => (
             <>
-              <div className="border-b border-line px-3.5 py-2.5">
-                <p className="text-sm font-semibold text-fg">{me?.name}</p>
+              <div className="border-b-2 border-ink px-3.5 pt-1 pb-2.5">
+                <p className="text-sm font-extrabold text-fg">{me?.name}</p>
                 <p className="truncate text-xs text-muted">{me?.email}</p>
               </div>
               <MenuItem
@@ -247,20 +281,17 @@ export function Layout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
         Lompat ke konten
       </a>
-      <aside
-        className={cx(
-          'sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-surface transition-[width] duration-200 lg:block',
-          collapsed ? 'w-20' : 'w-68',
-        )}
-      >
-        <Sidebar collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)} />
+      <aside className={cx('sticky top-0 hidden h-dvh shrink-0 p-3 pr-0 transition-[width] duration-200 lg:block', collapsed ? 'w-24' : 'w-72')}>
+        <div className="sticker h-full overflow-hidden">
+          <Sidebar collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)} />
+        </div>
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} aria-hidden />
-          <aside className="relative h-full w-72 border-r border-line bg-surface shadow-xl" aria-label="Menu">
-            <IconButton label="Tutup menu" className="absolute top-4 right-3" onClick={() => setMobileOpen(false)}>
+          <div className="absolute inset-0 bg-[#1f1b2e]/45" onClick={() => setMobileOpen(false)} aria-hidden />
+          <aside className="sticker relative m-2 h-[calc(100%-1rem)] w-72" aria-label="Menu">
+            <IconButton label="Tutup menu" className="absolute top-5 right-3" onClick={() => setMobileOpen(false)}>
               <X className="size-5" />
             </IconButton>
             <Sidebar collapsed={false} onNavigate={() => setMobileOpen(false)} />
@@ -270,7 +301,7 @@ export function Layout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onOpenNav={() => setMobileOpen(true)} />
-        <main id="main" className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main id="main" className="flex-1 px-4 pt-2 pb-10 sm:px-6 lg:px-8">
           <Outlet />
         </main>
       </div>

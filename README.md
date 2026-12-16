@@ -2,7 +2,7 @@
 
 Tracker tugas pribadi: tangkap task lewat Telegram/WhatsApp, diingatkan otomatis, pantau di dashboard PWA. Spesifikasi: [TASK_TRACKER_SPEC.md](TASK_TRACKER_SPEC.md).
 
-**Status:** M1 (backend), M2 (parser + bot Telegram), M3 (reminder), M4 (dashboard web) selesai. PWA & deploy (M5) menyusul.
+**Status:** M1 (backend), M2 (parser + bot Telegram), M3 (reminder), M4 (dashboard web), M5 (PWA + deploy) selesai. WhatsApp (M6) menyusul.
 
 ![Azrael, maskot bot](assets/mascot/sheet.png)
 
@@ -13,7 +13,8 @@ apps/api          Fastify + Drizzle (MySQL). Modul: auth, tasks, projects, setti
 apps/web          Dashboard React (Vite, Tailwind, TanStack Query)
 assets/mascot     Maskot Azrael (SVG, hasil `npm run mascot`)
 packages/shared   Skema zod, tipe DTO, parser tanggal Indonesia (dipakai API dan web)
-docker/           Dockerfile api, compose
+docker/           Dockerfile api & web, compose, nginx, skrip certbot/backup/restore
+scripts/          build-mascot.mjs (rig SVG Azrael → SVG/GIF/PNG/ikon PWA)
 docs/adr/         Catatan keputusan arsitektur
 ```
 
@@ -96,7 +97,7 @@ docker compose exec api node dist/cli.js user:create --email kamu@example.com --
 curl http://127.0.0.1:3000/healthz
 ```
 
-Migrasi dijalankan otomatis saat container api start (`RUN_MIGRATIONS=true`). Port api hanya di-bind ke `127.0.0.1`; nginx + HTTPS ditambahkan di M5.
+Migrasi dijalankan otomatis saat container api start (`RUN_MIGRATIONS=true`). Port api hanya di-bind ke `127.0.0.1`; dari luar semuanya lewat nginx (lihat *Deploy ke VPS*). Service `web` butuh `DOMAIN` dan sertifikat; untuk mencoba api saja: `docker compose up -d --build api`.
 
 ## Dashboard web
 
@@ -104,9 +105,59 @@ Migrasi dijalankan otomatis saat container api start (`RUN_MIGRATIONS=true`). Po
 - **Quick-add** memakai parser yang sama dengan bot (`packages/shared`), dengan pratinjau sebelum disimpan: `besok jam 3 kirim laporan #kerja !tinggi`. `#project` yang belum ada dibuat otomatis (bisa dimatikan di Settings).
 - **Tasks**: cari, filter status/project/prioritas/tenggat/rentang tanggal, urutkan, paginasi; semua filter tersimpan di URL. Klik judul → drawer untuk edit dan riwayat (“Ditandai selesai lewat Telegram”).
 - **Projects**: buat, ganti nama/warna, arsip, hapus (task pindah ke Inbox), progres.
+- **Calendar**: grid bulanan (Senin di kiri), titik merah untuk hari yang punya task terlewat, klik tanggal → agenda hari itu + form tambah task di tanggal tersebut. Seret task ke tanggal lain untuk memindahkan tenggat (jamnya tetap). `?m=2026-12&d=2026-12-18` di URL.
 - **Settings**: hubungkan Telegram, zona waktu, jam ringkasan harian, reminder default, jam tenang, auto-buat project.
 - Light/dark, responsif (sidebar jadi drawer di mobile), fokus keyboard terlihat, hormati `prefers-reduced-motion`.
 - Sinkron dengan chat: data di-refetch tiap 20 detik dan saat tab kembali fokus, jadi aksi dari Telegram langsung terlihat.
+- **Azrael beranimasi**: satu rig SVG (`assets/mascot/rig.svg`) dengan mood `idle`, `hello`, `celebrate`, `sleep`, `curious`, `alert`, `confused`, `shy`. Dia melambai saat menyapa, menengok saat kamu mengetik di quick-add, bingung kalau parser gagal, lompat saat task selesai, menutup mata saat kolom password dipilih, tidur saat kosong. Matanya mengikuti kursor. Semua animasi CSS, mati otomatis dengan `prefers-reduced-motion`.
+
+### PWA & offline
+
+Dashboard bisa di-install (Chrome/Edge: ikon *Install* di address bar; Android: *Tambahkan ke layar utama*; iOS Safari: *Share → Add to Home Screen*). Service worker (vite-plugin-pwa / Workbox):
+
+- Aset aplikasi di-precache, jadi app terbuka tanpa jaringan.
+- `GET /api/v1/*` memakai *NetworkFirst* (timeout 5 dtk): online selalu data terbaru, offline memakai respons terakhir. **Offline = baca saja**: semua perubahan ditolak di klien dengan pesan jelas dan badge "Offline" muncul di header.
+- Cache API dihapus saat logout. Update app diterapkan otomatis saat halaman dibuka berikutnya.
+
+## Deploy ke VPS (dari nol)
+
+Asumsi: VPS Ubuntu 22.04/24.04, punya domain, dan bot Telegram memakai long polling (tidak perlu webhook).
+
+1. **DNS**: buat record `A` (dan `AAAA` jika ada IPv6) `tasks.domainmu.com` → IP VPS. Cek: `dig +short tasks.domainmu.com`.
+2. **Server**:
+   ```bash
+   sudo apt update && sudo apt install -y git ca-certificates curl ufw
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker $USER && newgrp docker
+   sudo ufw allow OpenSSH && sudo ufw allow 80 && sudo ufw allow 443 && sudo ufw enable
+   ```
+3. **Kode & konfigurasi**:
+   ```bash
+   git clone https://github.com/hakkam123/task-tracker.git && cd task-tracker
+   cp .env.example .env && chmod 600 .env
+   nano .env
+   ```
+   Wajib diisi: `SESSION_SECRET` (`openssl rand -base64 48`), `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `DOMAIN`, `LETSENCRYPT_EMAIL`, `TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_BOT_USERNAME`, dan `NODE_ENV=production`. Opsional: `LLM_FALLBACK=groq` + `GROQ_API_KEY`.
+4. **HTTPS + start** (sekali saja; boleh coba dulu dengan `STAGING=1` di depan):
+   ```bash
+   docker/scripts/init-letsencrypt.sh
+   ```
+   Skrip ini membuat sertifikat sementara, menyalakan mysql + api + nginx, meminta sertifikat Let's Encrypt lewat webroot, lalu reload nginx. Setelah itu container `certbot` memperbarui sertifikat otomatis (cek tiap 12 jam) dan nginx reload tiap 6 jam.
+5. **User pertama** (tidak ada registrasi publik):
+   ```bash
+   docker compose exec api node dist/cli.js user:create --email kamu@example.com --name "Nama" --timezone Asia/Jakarta
+   ```
+   Buka `https://tasks.domainmu.com`, login, lalu **Settings → Hubungkan Telegram**.
+6. **Avatar bot**: di @BotFather → `/setuserpic` → pilih bot → kirim `apps/api/assets/mascot/avatar.png`.
+7. **Backup harian** (14 hari terakhir disimpan di `backups/`, izin 600):
+   ```bash
+   crontab -e
+   # 15 2 * * * /home/USER/task-tracker/docker/scripts/backup.sh >> /home/USER/task-tracker/backups/backup.log 2>&1
+   ```
+   Restore: `docker/scripts/restore.sh backups/tasktracker-YYYYmmdd-HHMM.sql.gz` (api dihentikan selama restore). Salin `backups/` ke tempat lain secara berkala (mis. `rclone` ke Google Drive); backup di VPS yang sama tidak melindungi dari VPS hilang.
+
+**Update versi**: `git pull && docker compose up -d --build` (migrasi jalan otomatis).
+**Log**: `docker compose logs -f api` / `web`. **Status**: `docker compose ps` (api punya healthcheck `/healthz`).
 
 ## Test
 

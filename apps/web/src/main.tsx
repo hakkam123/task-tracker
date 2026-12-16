@@ -12,7 +12,7 @@ import { LoginPage } from '@/pages/Login';
 import { ProjectsPage } from '@/pages/Projects';
 import { SettingsPage } from '@/pages/Settings';
 import { TasksPage } from '@/pages/Tasks';
-import '@fontsource-variable/plus-jakarta-sans';
+import { CalendarPage } from '@/pages/Calendar';
 import './styles.css';
 
 /** A 401 anywhere means the session ended: drop cached data so the gate shows the login page. */
@@ -52,6 +52,7 @@ createRoot(document.getElementById('root')!).render(
               <Route index element={<DashboardPage />} />
               <Route path="tasks" element={<TasksPage />} />
               <Route path="projects" element={<ProjectsPage />} />
+              <Route path="calendar" element={<CalendarPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>

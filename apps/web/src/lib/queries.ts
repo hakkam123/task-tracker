@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CreateProjectInput,
+  CreateTaskInput,
   DashboardSummaryDto,
   Paginated,
   ProjectDto,
@@ -14,7 +15,8 @@ import type {
   UpdateTaskInput,
   UserDto,
 } from '@tt/shared';
-import { api, qs } from './api';
+import { api, clearApiCache, qs } from './api';
+import { mascot } from './mascot';
 
 export interface TaskFilters {
   status?: string[];
@@ -119,14 +121,21 @@ export function useTaskMutations() {
         api<{ task: TaskDto; projectCreated: boolean }>('/tasks/quick', { method: 'POST', body: { text } }),
       ...opts,
     }),
+    create: useMutation({
+      mutationFn: (input: CreateTaskInput) => api<TaskDto>('/tasks', { method: 'POST', body: input }),
+      ...opts,
+    }),
     update: useMutation({
       mutationFn: ({ id, patch }: { id: number; patch: UpdateTaskInput }) =>
         api<TaskDto>(`/tasks/${id}`, { method: 'PATCH', body: patch }),
+      onSuccess: (_t, v) => v.patch.status === 'done' && mascot.react('celebrate', 2600),
       ...opts,
     }),
     setStatus: useMutation({
       mutationFn: ({ id, status }: { id: number; status: TaskStatus }) =>
         api<TaskDto>(`/tasks/${id}/status`, { method: 'POST', body: { status } }),
+      // Azrael celebrates wherever he is on screen.
+      onSuccess: (_t, v) => v.status === 'done' && mascot.react('celebrate', 2600),
       ...opts,
     }),
     snooze: useMutation({
@@ -197,7 +206,10 @@ export function useAuthMutations() {
     }),
     logout: useMutation({
       mutationFn: () => api<{ ok: true }>('/auth/logout', { method: 'POST' }),
-      onSettled: () => qc.clear(),
+      onSettled: () => {
+        qc.clear();
+        void clearApiCache();
+      },
     }),
   };
 }

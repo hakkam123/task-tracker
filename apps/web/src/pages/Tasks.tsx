@@ -3,13 +3,19 @@ import { DateTime } from 'luxon';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { OPEN_STATUSES, PRIORITIES, TASK_STATUSES, type TaskStatus } from '@tt/shared';
-import confusedUrl from '@mascot/confused.svg';
-import { QuickAdd, TaskDrawer, TaskTable } from '@/components/tasks';
-import { Button, Card, cx, EmptyState, Input, Select, Skeleton } from '@/components/ui';
+import { QuickAdd, TaskDrawer, TaskList } from '@/components/tasks';
+import { Button, cx, EmptyState, Input, Select, Skeleton } from '@/components/ui';
 import { PRIORITY_LABEL, STATUS_LABEL } from '@/lib/format';
 import { useMe, useProjects, useTasks, type TaskFilters } from '@/lib/queries';
 
 const PAGE = 25;
+const STATUS_ON: Record<TaskStatus, string> = {
+  todo: 'bg-ink text-bg',
+  doing: 'bg-sky text-on-accent',
+  waiting: 'bg-grape text-on-accent',
+  done: 'bg-mint text-on-accent',
+  cancelled: 'bg-surface-2 text-fg line-through',
+};
 
 export function TasksPage() {
   const { data: me } = useMe();
@@ -85,14 +91,16 @@ export function TasksPage() {
     <div className="mx-auto max-w-[1400px] space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-fg">Tasks</h1>
-          <p className="text-sm text-muted">Semua task dari web, Telegram, dan WhatsApp.</p>
+          <h1 className="text-4xl font-extrabold text-fg">
+            Semua <span className="marker">tugas</span>
+          </h1>
+          <p className="mt-1 text-sm text-muted">Dari web, Telegram, dan WhatsApp, semuanya di sini.</p>
         </div>
       </div>
 
       <QuickAdd tz={tz} projects={projects} />
 
-      <Card>
+      <section className="sticker overflow-hidden">
         <div className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row">
             <div className="relative flex-1">
@@ -139,7 +147,7 @@ export function TasksPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+            <span className="mr-1 inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-fg uppercase">
               <SlidersHorizontal className="size-3.5" aria-hidden /> Status
             </span>
             {TASK_STATUSES.map((s) => {
@@ -151,22 +159,22 @@ export function TasksPage() {
                   aria-pressed={on}
                   onClick={() => toggleStatus(s)}
                   className={cx(
-                    'h-8 cursor-pointer rounded-full border px-3 text-xs font-semibold transition-colors',
-                    on ? 'border-brand-600 bg-brand-600 text-white' : 'border-line text-muted hover:border-brand-400 hover:text-fg',
+                    'h-8 cursor-pointer rounded-full border-2 border-ink px-3 text-xs font-bold transition-colors',
+                    on ? STATUS_ON[s] : 'bg-surface text-fg hover:bg-surface-2',
                   )}
                 >
                   {STATUS_LABEL[s]}
                 </button>
               );
             })}
-            <span className="mx-1 hidden h-5 w-px bg-line sm:block" />
+            <span className="mx-1 hidden h-6 w-0.5 rounded bg-ink/20 sm:block" />
             <label className="flex items-center gap-2 text-xs text-muted">
               Dari
-              <input type="date" value={from} onChange={(e) => set({ from: e.target.value, due: null, overdue: null })} className="h-8 rounded-lg border border-line bg-surface px-2 text-xs text-fg" />
+              <input type="date" value={from} onChange={(e) => set({ from: e.target.value, due: null, overdue: null })} className="h-8 rounded-lg border-2 border-ink bg-surface px-2 text-xs font-semibold text-fg" />
             </label>
             <label className="flex items-center gap-2 text-xs text-muted">
               s/d
-              <input type="date" value={to} onChange={(e) => set({ to: e.target.value, due: null, overdue: null })} className="h-8 rounded-lg border border-line bg-surface px-2 text-xs text-fg" />
+              <input type="date" value={to} onChange={(e) => set({ to: e.target.value, due: null, overdue: null })} className="h-8 rounded-lg border-2 border-ink bg-surface px-2 text-xs font-semibold text-fg" />
             </label>
             {activeFilters > 0 && (
               <Button
@@ -184,40 +192,38 @@ export function TasksPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-line px-5 py-2.5 text-xs text-muted">
+        <div className="flex items-center justify-between border-t-2 border-ink bg-surface-2 px-5 py-2 text-xs font-bold text-fg">
           <span aria-live="polite">
             {total} task{isFetching && !isLoading ? ' · memperbarui…' : ''}
           </span>
         </div>
 
         {isLoading ? (
-          <div className="space-y-3 border-t border-line p-6">
+          <div className="space-y-3 p-6">
             {[0, 1, 2, 3].map((n) => (
               <Skeleton key={n} className="h-10 w-full" />
             ))}
           </div>
         ) : (
-          <TaskTable
+          <TaskList
             tasks={data?.items ?? []}
             projects={pMap}
             tz={tz}
             onOpen={(t) => setOpen(t.id)}
             empty={
-              <div className="border-t border-line">
-                <EmptyState image={confusedUrl} title="Tidak ada task yang cocok">
-                  Coba ubah filter atau kata kuncinya.
-                </EmptyState>
-              </div>
+              <EmptyState mood="confused" title="Tidak ada yang cocok">
+                Coba ubah filter atau kata kuncinya.
+              </EmptyState>
             }
           />
         )}
 
         {pages > 1 && (
-          <nav className="flex items-center justify-between border-t border-line px-5 py-3" aria-label="Halaman">
+          <nav className="flex items-center justify-between border-t-2 border-ink px-5 py-3" aria-label="Halaman">
             <Button size="sm" variant="secondary" icon={<ChevronLeft className="size-4" />} disabled={page === 0} onClick={() => set({ page: String(page - 1) })}>
               Sebelumnya
             </Button>
-            <span className="text-sm text-muted">
+            <span className="text-sm font-bold text-fg">
               Halaman {page + 1} dari {pages}
             </span>
             <Button size="sm" variant="secondary" disabled={page + 1 >= pages} onClick={() => set({ page: String(page + 1) })}>
@@ -225,7 +231,7 @@ export function TasksPage() {
             </Button>
           </nav>
         )}
-      </Card>
+      </section>
 
       <TaskDrawer taskId={open} projects={projects} tz={tz} onClose={() => setOpen(null)} />
     </div>

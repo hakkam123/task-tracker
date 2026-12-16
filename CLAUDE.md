@@ -7,7 +7,7 @@ Spesifikasi lengkap: `TASK_TRACKER_SPEC.md`. Kerjakan milestone berurutan; setel
 - [x] M2 — Parser + Telegram (bot: azraelbot, maskot burung hantu "Azrael")
 - [x] M3 — Reminder
 - [x] M4 — Dashboard
-- [ ] M5 — PWA & deploy
+- [x] M5 — PWA & deploy (+ redesign stiker, animasi Azrael, Calendar)
 - [ ] M6 — WhatsApp
 
 ## Perintah
@@ -25,7 +25,11 @@ Spesifikasi lengkap: `TASK_TRACKER_SPEC.md`. Kerjakan milestone berurutan; setel
 - LLM (Groq) hanya fallback dan selalu minta konfirmasi (ADR 0002).
 - Reminder: `ReminderPlanner` (listener TasksService) menulis baris `reminders`; `ReminderWorker` polling DB, klaim atomik, stale claim dilepas setelah 2 menit. Jangan pakai timer di memori untuk jadwal.
 - Web: data server lewat hook di `apps/web/src/lib/queries.ts` (TanStack Query, refetch 20 dtk); warna lewat token semantik di `styles.css` (`bg-surface`, `text-muted`, …), jangan hex mentah di komponen. Quick-add web memanggil `POST /tasks/quick` (parser yang sama dengan bot).
-- Maskot: edit `scripts/build-mascot.mjs`, lalu `npm run mascot`. Jangan edit PNG/SVG hasil generate.
+- Desain "stiker": kartu `sticker`/`sticker-sm` (border ink 2px + bayangan offset), tombol `press`, highlight judul `marker`, font Bricolage Grotesque. Aksen `sun/tomato/mint/sky/grape/pink/owl`; teks di atas aksen selalu `text-on-accent` (ink). Warna project = data (boleh inline style).
+- Maskot: satu rig di `scripts/build-mascot.mjs` (bagian bernama `az-*`, mood `m-<mood>`), lalu `npm run mascot` → `assets/mascot/rig.svg` (web, dianimasikan `apps/web/src/mascot.css`), pose SVG/PNG, GIF Telegram `apps/api/assets/mascot/*.gif` (dikirim sendAnimation, file_id di-cache), favicon & ikon PWA. Jangan edit hasil generate. Komponen `<Azrael mood>`; reaksi sesaat lewat `mascot.react(mood, ms)` (`lib/mascot.ts`).
+- Menu dropdown (`Menu` di ui.tsx) di-portal ke body dengan posisi fixed, jadi tidak terpotong `overflow-hidden`.
+- PWA: konfigurasi di `apps/web/vite.config.ts` (Workbox). `GET /api/v1/*` NetworkFirst ke cache `tt-api` (dihapus saat logout); offline = read-only (`lib/api.ts` menolak non-GET).
+- Deploy: `docker/compose.yml` (mysql, api, web=nginx, certbot). Template nginx `docker/nginx/default.conf.template` (hanya `${DOMAIN}` yang disubstitusi). Skrip: `docker/scripts/{init-letsencrypt,backup,restore}.sh`.
 
 ## Catatan lingkungan dev (Windows)
 Import modul dingin bisa lambat (antivirus memindai node_modules); server bisa butuh 20–40 detik untuk start pertama.

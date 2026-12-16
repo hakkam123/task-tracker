@@ -120,12 +120,12 @@ export class TelegramAdapter implements ChannelAdapter {
   async send(externalId: string, msg: OutgoingMessage): Promise<void> {
     const chatId = Number(externalId);
     const reply_markup = keyboard(msg.buttons);
-    const photo = msg.image ? this.imagePath(msg.image) : null;
-    if (photo && msg.text.length <= CAPTION_LIMIT) {
-      await this.bot.api.sendPhoto(chatId, new InputFile(photo), { caption: msg.text, parse_mode: 'HTML', reply_markup });
+    const media = msg.image ? this.media(msg.image) : null;
+    if (media && msg.text.length <= CAPTION_LIMIT) {
+      await this.sendMedia(chatId, media, { caption: msg.text, parse_mode: 'HTML', reply_markup });
       return;
     }
-    if (photo) await this.bot.api.sendPhoto(chatId, new InputFile(photo));
+    if (media) await this.sendMedia(chatId, media, {});
     await this.bot.api.sendMessage(chatId, msg.text, {
       parse_mode: 'HTML',
       reply_markup,
@@ -133,9 +133,32 @@ export class TelegramAdapter implements ChannelAdapter {
     });
   }
 
-  private imagePath(pose: MascotPose): string | null {
+  /** Telegram file ids of mascot media already uploaded: re-sending an id is instant and free. */
+  private readonly fileIds = new Map<string, string>();
+
+  private async sendMedia(
+    chatId: number,
+    media: { file: string; kind: 'animation' | 'photo' },
+    extra: { caption?: string; parse_mode?: 'HTML'; reply_markup?: InlineKeyboard },
+  ) {
+    const input = this.fileIds.get(media.file) ?? new InputFile(media.file);
+    if (media.kind === 'animation') {
+      const sent = await this.bot.api.sendAnimation(chatId, input, extra);
+      if (sent.animation) this.fileIds.set(media.file, sent.animation.file_id);
+      else if (sent.document) this.fileIds.set(media.file, sent.document.file_id);
+    } else {
+      const sent = await this.bot.api.sendPhoto(chatId, input, extra);
+      const best = sent.photo.at(-1);
+      if (best) this.fileIds.set(media.file, best.file_id);
+    }
+  }
+
+  /** Animated GIF when the pose has one, otherwise the still card. */
+  private media(pose: MascotPose): { file: string; kind: 'animation' | 'photo' } | null {
     if (!this.images) return null;
-    const p = path.join(this.images, `${pose}.png`);
-    return existsSync(p) ? p : null;
+    const gif = path.join(this.images, `${pose}.gif`);
+    if (existsSync(gif)) return { file: gif, kind: 'animation' };
+    const png = path.join(this.images, `${pose}.png`);
+    return existsSync(png) ? { file: png, kind: 'photo' } : null;
   }
 }

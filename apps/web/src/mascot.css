@@ -1,0 +1,294 @@
+/*
+ * Azrael's moods, driven by the classed rig from scripts/build-mascot.mjs.
+ * Pivots (transform-origin) are rig coordinates and match PIVOT in the build script;
+ * the Telegram GIFs use the same motions.
+ */
+.az {
+  display: inline-block;
+  line-height: 0;
+  --gx: 0px;
+  --gy: 0px;
+  --ps: 1;
+}
+.az .az-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ---------- which parts each mood shows ---------- */
+.az .az-v {
+  display: none;
+}
+.az:is(.m-idle, .m-hello, .m-curious, .m-alert, .m-confused, .m-shy) .az-v-open,
+.az.m-hello .az-v-wave,
+.az.m-celebrate :is(.az-v-happy, .az-v-confetti),
+.az.m-sleep :is(.az-v-sleep, .az-v-zzz, .az-v-cap),
+.az.m-alert :is(.az-v-alert, .az-v-bell),
+.az.m-confused :is(.az-v-confused, .az-v-bubble) {
+  display: inline;
+}
+
+/* ---------- pivots ---------- */
+.az .az-bob {
+  transform-origin: 256px 462px;
+}
+.az .az-tilt {
+  transform-origin: 256px 250px;
+}
+.az .az-wing-l {
+  transform-origin: 122px 258px;
+}
+.az .az-wing-r {
+  transform-origin: 390px 258px;
+}
+.az :is(.az-tilt, .az-wing) {
+  transition: transform 380ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.az .az-bell {
+  transform-origin: 468px 144px;
+}
+.az .az-shadow {
+  transform-origin: 256px 478px;
+}
+.az .az-lid {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+  animation: az-blink 5.5s infinite;
+}
+.az .az-pupils {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transform: translate(var(--gx), var(--gy)) scale(var(--ps));
+  transition: transform 160ms ease-out;
+}
+
+/* ---------- idle family: breathe and blink ---------- */
+.az:is(.m-idle, .m-curious, .m-alert, .m-confused, .m-shy) .az-bob {
+  animation: az-breathe 3.2s ease-in-out infinite;
+}
+@keyframes az-breathe {
+  50% {
+    transform: scale(1.015, 1.03);
+  }
+}
+@keyframes az-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(0);
+  }
+  96.5% {
+    transform: scaleY(1);
+  }
+}
+
+/* ---------- hello: wave ---------- */
+.az.m-hello .az-tilt {
+  transform: rotate(5deg);
+}
+.az.m-hello .az-wing-r {
+  transform: rotate(-150deg);
+  animation: az-wave 1s ease-in-out infinite;
+}
+.az.m-hello .az-wave {
+  animation: az-pulse 0.5s ease-in-out infinite alternate;
+}
+@keyframes az-wave {
+  0%,
+  100% {
+    transform: rotate(-136deg);
+  }
+  50% {
+    transform: rotate(-164deg);
+  }
+}
+@keyframes az-pulse {
+  from {
+    opacity: 0.25;
+  }
+}
+
+/* ---------- celebrate: jump, flap, confetti ---------- */
+.az.m-celebrate .az-wing-l {
+  transform: rotate(150deg);
+  animation: az-flap-l 0.32s ease-in-out infinite alternate;
+}
+.az.m-celebrate .az-wing-r {
+  transform: rotate(-150deg);
+  animation: az-flap-r 0.32s ease-in-out infinite alternate;
+}
+.az.m-celebrate .az-bob {
+  animation: az-jump 0.72s cubic-bezier(0.3, 0, 0.4, 1) infinite;
+}
+.az.m-celebrate .az-shadow {
+  animation: az-shadow 0.72s cubic-bezier(0.3, 0, 0.4, 1) infinite;
+}
+.az.m-celebrate .az-cf {
+  animation: az-fall 1.5s linear infinite;
+  animation-delay: calc(var(--i) * -0.107s);
+}
+@keyframes az-flap-l {
+  from {
+    transform: rotate(134deg);
+  }
+  to {
+    transform: rotate(166deg);
+  }
+}
+@keyframes az-flap-r {
+  from {
+    transform: rotate(-134deg);
+  }
+  to {
+    transform: rotate(-166deg);
+  }
+}
+@keyframes az-jump {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.07, 0.9);
+  }
+  18% {
+    transform: translateY(-6px) scale(0.95, 1.07);
+  }
+  50% {
+    transform: translateY(-46px) scale(1, 1);
+  }
+  86% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+@keyframes az-shadow {
+  50% {
+    transform: scaleX(0.55);
+    opacity: 0.45;
+  }
+}
+@keyframes az-fall {
+  0% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(14px, 270px);
+  }
+  100% {
+    transform: translate(-10px, 540px);
+    opacity: 0;
+  }
+}
+
+/* ---------- sleep ---------- */
+.az.m-sleep .az-bob {
+  animation: az-breathe 4.6s ease-in-out infinite;
+}
+.az.m-sleep .az-tilt {
+  transform: rotate(-4deg);
+}
+.az.m-sleep .az-z {
+  animation: az-z 3s ease-in-out infinite;
+}
+.az.m-sleep .az-z1 {
+  animation-delay: -1s;
+}
+.az.m-sleep .az-z2 {
+  animation-delay: -2s;
+}
+@keyframes az-z {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(12px, -36px);
+    opacity: 0;
+  }
+}
+
+/* ---------- curious: tilt toward what you type ---------- */
+.az.m-curious .az-tilt {
+  transform: rotate(-9deg);
+}
+
+/* ---------- alert: ring the bell ---------- */
+.az.m-alert {
+  --ps: 1.12;
+}
+.az.m-alert .az-wing-r {
+  transform: rotate(-150deg);
+}
+.az.m-alert .az-bell {
+  animation: az-ring 1.6s ease-in-out infinite;
+}
+@keyframes az-ring {
+  0%,
+  45%,
+  100% {
+    transform: rotate(0);
+  }
+  5%,
+  15%,
+  25%,
+  35% {
+    transform: rotate(18deg);
+  }
+  10%,
+  20%,
+  30%,
+  40% {
+    transform: rotate(-18deg);
+  }
+}
+
+/* ---------- confused: scratch head, bob the question ---------- */
+.az.m-confused .az-tilt {
+  animation: az-tilt 2.4s ease-in-out infinite;
+}
+.az.m-confused .az-wing-l {
+  transform: rotate(150deg);
+  animation: az-scratch 0.5s ease-in-out infinite alternate;
+}
+.az.m-confused .az-bubble {
+  animation: az-float 1.2s ease-in-out infinite alternate;
+}
+@keyframes az-tilt {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes az-scratch {
+  from {
+    transform: rotate(142deg);
+  }
+  to {
+    transform: rotate(158deg);
+  }
+}
+@keyframes az-float {
+  to {
+    transform: translateY(-8px);
+  }
+}
+
+/* ---------- shy: covers eyes (password field) ---------- */
+.az.m-shy .az-wing-l {
+  transform: rotate(-113deg);
+}
+.az.m-shy .az-wing-r {
+  transform: rotate(113deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .az * {
+    animation: none !important;
+  }
+}

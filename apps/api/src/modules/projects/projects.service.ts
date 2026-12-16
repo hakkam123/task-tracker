@@ -6,7 +6,7 @@ import { conflict, notFound } from '../../lib/errors.js';
 import { toIso } from '../../lib/time.js';
 
 /** A friendly palette for auto-assigned project colors. */
-export const PROJECT_COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6', '#ec4899', '#64748b'];
+export const PROJECT_COLORS = ['#3ECF8E', '#5CB8FF', '#FFC93C', '#FF6B57', '#B69CFF', '#FF9EC7', '#FF8A3D', '#2EC4B6'];
 
 const isDuplicate = (e: unknown) =>
   typeof e === 'object' && e !== null && 'cause' in e

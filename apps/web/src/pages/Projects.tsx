@@ -2,12 +2,11 @@ import { Archive, ArchiveRestore, Check, MoreHorizontal, Pencil, Plus, Trash2, X
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import type { ProjectDto } from '@tt/shared';
-import sleepUrl from '@mascot/sleep.svg';
 import { useToast } from '@/components/toast';
 import { Button, Card, cx, EmptyState, IconButton, Input, Menu, MenuItem, Skeleton, Toggle } from '@/components/ui';
 import { useProjectMutations, useProjects } from '@/lib/queries';
 
-const COLORS = ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6', '#ec4899', '#64748b'];
+const COLORS = ['#3ECF8E', '#5CB8FF', '#FFC93C', '#FF6B57', '#B69CFF', '#FF9EC7', '#FF8A3D', '#2EC4B6'];
 
 function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
   return (
@@ -20,10 +19,10 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
           aria-checked={value === c}
           aria-label={`Warna ${c}`}
           onClick={() => onChange(c)}
-          className={cx('flex size-7 cursor-pointer items-center justify-center rounded-full ring-offset-2 ring-offset-surface transition', value === c && 'ring-2 ring-brand-500')}
+          className={cx('flex size-8 cursor-pointer items-center justify-center rounded-full border-2 border-ink transition-transform hover:scale-110', value === c && 'scale-110 shadow-[2px_2px_0_var(--shadow)]')}
           style={{ backgroundColor: c }}
         >
-          {value === c && <Check className="size-4 text-white" aria-hidden />}
+          {value === c && <Check className="size-4 stroke-[3] text-on-accent" aria-hidden />}
         </button>
       ))}
     </div>
@@ -49,7 +48,9 @@ function ProjectCard({ p }: { p: ProjectDto }) {
   };
 
   return (
-    <Card as="article" className={cx('flex flex-col p-5', archived && 'opacity-70')}>
+    <article className={cx('sticker relative mt-4 flex flex-col p-5 pt-6', archived && 'opacity-70')}>
+      {/* Folder tab in the project's colour. */}
+      <span className="absolute -top-4 left-5 h-6 w-20 rounded-t-xl border-2 border-b-0 border-ink" style={{ backgroundColor: p.color }} aria-hidden />
       {editing ? (
         <form onSubmit={save} className="space-y-3">
           <label className="sr-only" htmlFor={`name-${p.id}`}>
@@ -70,12 +71,9 @@ function ProjectCard({ p }: { p: ProjectDto }) {
         <>
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl text-base font-bold text-white" style={{ backgroundColor: p.color }} aria-hidden>
-                {p.name[0]?.toUpperCase()}
-              </span>
               <div className="min-w-0">
-                <h3 className="truncate font-semibold text-fg">{p.name}</h3>
-                <p className="text-xs text-muted">{archived ? 'Diarsipkan' : `${p.taskCount - p.doneCount} task terbuka`}</p>
+                <h3 className="truncate text-xl font-extrabold text-fg">{p.name}</h3>
+                <p className="text-sm font-semibold text-muted">{archived ? 'Diarsipkan' : `${p.taskCount - p.doneCount} task terbuka`}</p>
               </div>
             </div>
             <Menu
@@ -111,19 +109,19 @@ function ProjectCard({ p }: { p: ProjectDto }) {
           </div>
 
           <div className="mt-5">
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-medium text-muted">Progres</span>
-              <span className="font-semibold tabular-nums text-fg">
-                {p.doneCount}/{p.taskCount} · {pct}%
+            <div className="mb-1.5 flex items-end justify-between">
+              <span className="text-3xl leading-none font-extrabold tabular-nums text-fg">{pct}%</span>
+              <span className="text-xs font-bold tabular-nums text-muted">
+                {p.doneCount}/{p.taskCount} selesai
               </span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Progres ${p.name}`}>
-              <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, backgroundColor: p.color }} />
+            <div className="h-4 overflow-hidden rounded-full border-2 border-ink bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Progres ${p.name}`}>
+              <div className="h-full border-r-2 border-ink transition-[width] duration-500" style={{ width: `${pct}%`, backgroundColor: p.color }} />
             </div>
           </div>
 
           {confirm ? (
-            <div className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/30 dark:text-red-200" role="alert">
+            <div className="mt-4 rounded-xl border-2 border-ink bg-tomato p-3 text-sm font-semibold text-on-accent" role="alert">
               Hapus <b>{p.name}</b>? Task-nya pindah ke Inbox.
               <div className="mt-2 flex gap-2">
                 <Button size="sm" variant="danger" loading={m.remove.isPending} onClick={() => m.remove.mutate(p.id, { onSuccess: () => toast.info('Project dihapus'), onError: toast.error })}>
@@ -135,13 +133,13 @@ function ProjectCard({ p }: { p: ProjectDto }) {
               </div>
             </div>
           ) : (
-            <Link to={`/tasks?project=${p.id}`} className="mt-4 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+            <Link to={`/tasks?project=${p.id}`} className="mt-4 inline-flex text-sm font-extrabold text-fg underline-offset-4 hover:underline">
               Lihat task →
             </Link>
           )}
         </>
       )}
-    </Card>
+    </article>
   );
 }
 
@@ -173,8 +171,10 @@ export function ProjectsPage() {
     <div className="mx-auto max-w-[1400px] space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-fg">Projects</h1>
-          <p className="text-sm text-muted">Kelompokkan task. Dari chat, cukup tulis #nama.</p>
+          <h1 className="text-4xl font-extrabold text-fg">
+            <span className="marker">Project</span>
+          </h1>
+          <p className="mt-1 text-sm text-muted">Kelompokkan task. Dari chat cukup tulis #nama, project-nya dibuat otomatis.</p>
         </div>
         <div className="flex items-center gap-4">
           <div className="w-44">
@@ -192,7 +192,7 @@ export function ProjectsPage() {
         <Card className="p-5">
           <form onSubmit={create} className="flex flex-col gap-4 sm:flex-row sm:items-end">
             <div className="flex-1 space-y-1.5">
-              <label htmlFor="new-project" className="text-sm font-medium text-fg">
+              <label htmlFor="new-project" className="text-sm font-bold text-fg">
                 Nama
               </label>
               <Input id="new-project" value={name} onChange={(e) => setName(e.target.value)} placeholder="mis. Skripsi" required maxLength={80} autoFocus />
@@ -217,14 +217,14 @@ export function ProjectsPage() {
           ))}
         </div>
       ) : projects && projects.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
           {projects.map((p) => (
             <ProjectCard key={p.id} p={p} />
           ))}
         </div>
       ) : (
         <Card>
-          <EmptyState image={sleepUrl} title="Belum ada project">
+          <EmptyState mood="sleep" title="Belum ada project">
             Buat di sini, atau tulis <span className="font-mono">#nama</span> di pesan ke bot dan project-nya dibuat otomatis.
           </EmptyState>
         </Card>

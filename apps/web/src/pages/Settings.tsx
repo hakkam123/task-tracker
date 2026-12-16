@@ -49,7 +49,7 @@ function TelegramCard({ tz }: { tz: string }) {
       <CardHeader
         title={
           <span className="flex items-center gap-2">
-            <Send className="size-5 text-sky-500" aria-hidden /> Telegram
+            <span className="flex size-8 items-center justify-center rounded-lg border-2 border-ink bg-sky text-on-accent"><Send className="size-4" aria-hidden /></span> Telegram
           </span>
         }
         subtitle="Tambah task, terima reminder, dan tandai selesai langsung dari chat."
@@ -58,11 +58,11 @@ function TelegramCard({ tz }: { tz: string }) {
         {isLoading ? (
           <Skeleton className="h-12" />
         ) : linked.length > 0 ? (
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <ul className="divide-y-2 divide-dashed divide-ink/15 rounded-xl border-2 border-ink">
             {linked.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <Link2 className="size-4 text-emerald-500" aria-hidden />
+                  <span className="flex size-7 items-center justify-center rounded-full border-2 border-ink bg-mint text-on-accent"><Link2 className="size-3.5" aria-hidden /></span>
                   <div>
                     <p className="text-sm font-medium text-fg">Chat {c.externalId}</p>
                     <p className="text-xs text-muted">{c.verifiedAt ? `Terhubung ${formatDateTime(c.verifiedAt, tz)}` : 'Belum diverifikasi'}</p>
@@ -85,12 +85,12 @@ function TelegramCard({ tz }: { tz: string }) {
         )}
 
         {code && left > 0 ? (
-          <div className="rounded-2xl border border-brand-200 bg-brand-50 p-5 dark:border-brand-800 dark:bg-brand-900/20">
-            <p className="text-sm text-fg">
+          <div className="rounded-2xl border-2 border-dashed border-ink bg-sun p-5 text-on-accent">
+            <p className="text-sm font-semibold">
               Kirim kode ini ke bot <b>azraelbot</b> di Telegram:
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <span className="font-mono text-3xl font-bold tracking-[0.3em] text-brand-700 dark:text-brand-300" aria-live="polite">
+              <span className="rounded-xl border-2 border-ink bg-surface px-3 py-1 font-mono text-3xl font-extrabold tracking-[0.3em] text-fg" aria-live="polite">
                 {code.code}
               </span>
               <IconButton
@@ -107,13 +107,13 @@ function TelegramCard({ tz }: { tz: string }) {
                   href={`https://t.me/${BOT_USERNAME}?start=${code.code}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-sky-500 px-3 text-sm font-semibold text-white hover:bg-sky-600"
+                  className="sticker-sm press inline-flex h-9 items-center gap-2 bg-sky px-3 text-sm font-bold text-on-accent"
                 >
                   Buka Telegram <ExternalLink className="size-4" aria-hidden />
                 </a>
               )}
             </div>
-            <p className="mt-3 text-xs text-muted">
+            <p className="mt-3 text-xs font-semibold">
               Berlaku {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} lagi. Kode baru membatalkan kode lama.
             </p>
           </div>
@@ -133,10 +133,10 @@ function WhatsAppCard() {
       <CardHeader
         title={
           <span className="flex items-center gap-2">
-            <MessageCircle className="size-5 text-emerald-500" aria-hidden /> WhatsApp
+            <span className="flex size-8 items-center justify-center rounded-lg border-2 border-ink bg-mint text-on-accent"><MessageCircle className="size-4" aria-hidden /></span> WhatsApp
           </span>
         }
-        subtitle="Segera hadir (milestone M6)."
+        subtitle="Segera hadir."
       />
       <div className="p-5 sm:p-6">
         <Button variant="secondary" disabled>
@@ -199,7 +199,10 @@ function PreferencesForm({ settings }: { settings: SettingsDto }) {
       <CardHeader
         title={
           <span className="flex items-center gap-2">
-            <BellRing className="size-5 text-amber-500" aria-hidden /> Reminder & preferensi
+            <span className="flex size-8 items-center justify-center rounded-lg border-2 border-ink bg-sun text-on-accent">
+              <BellRing className="size-4" aria-hidden />
+            </span>
+            Reminder & preferensi
           </span>
         }
         subtitle="Berlaku untuk task baru dan pengingat berikutnya."
@@ -245,13 +248,13 @@ function PreferencesForm({ settings }: { settings: SettingsDto }) {
           <ul className="flex flex-wrap gap-2">
             {offsets.length === 0 && <li className="text-sm text-muted">Tidak ada reminder default.</li>}
             {offsets.map((o, i) => (
-              <li key={i} className="inline-flex items-center gap-1 rounded-full bg-surface-2 py-1 pr-1 pl-3 text-sm text-fg">
+              <li key={i} className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-surface-2 py-0.5 pr-1 pl-3 text-sm font-bold text-fg">
                 {describeOffset(o)}
                 <button
                   type="button"
                   aria-label={`Hapus ${describeOffset(o)}`}
                   onClick={() => setDraft({ ...draft, defaultReminderOffsets: offsets.filter((_, j) => j !== i) })}
-                  className="flex size-6 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-line hover:text-fg"
+                  className="flex size-6 cursor-pointer items-center justify-center rounded-full text-fg hover:bg-tomato hover:text-on-accent"
                 >
                   <Trash2 className="size-3.5" aria-hidden />
                 </button>
@@ -280,7 +283,7 @@ function PreferencesForm({ settings }: { settings: SettingsDto }) {
           )}
         </fieldset>
 
-        <div className="space-y-3 rounded-xl border border-line p-4">
+        <div className="space-y-3 rounded-xl border-2 border-ink p-4">
           <Toggle
             checked={!!draft.quietHours}
             onChange={(v) => setDraft({ ...draft, quietHours: v ? { start: '22:00', end: '07:00' } : null })}
@@ -309,7 +312,7 @@ function PreferencesForm({ settings }: { settings: SettingsDto }) {
           )}
         </div>
 
-        <div className="rounded-xl border border-line p-4">
+        <div className="rounded-xl border-2 border-ink p-4">
           <Toggle
             checked={draft.autoCreateProjects}
             onChange={(v) => setDraft({ ...draft, autoCreateProjects: v })}
@@ -318,7 +321,7 @@ function PreferencesForm({ settings }: { settings: SettingsDto }) {
           />
         </div>
 
-        <div className="flex items-center gap-3 border-t border-line pt-5">
+        <div className="flex items-center gap-3 border-t-2 border-dashed border-ink/25 pt-5">
           <Button type="submit" disabled={!dirty} loading={save.isPending}>
             Simpan perubahan
           </Button>
@@ -340,8 +343,10 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-fg">Settings</h1>
-        <p className="text-sm text-muted">Hubungkan chat dan atur kapan Azrael mengingatkanmu.</p>
+        <h1 className="text-4xl font-extrabold text-fg">
+          <span className="marker">Settings</span>
+        </h1>
+        <p className="mt-1 text-sm text-muted">Hubungkan chat dan atur kapan Azrael mengingatkanmu.</p>
       </div>
       <div className="grid gap-5 md:grid-cols-2">
         <TelegramCard tz={tz} />

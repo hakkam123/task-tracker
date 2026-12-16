@@ -1,8 +1,10 @@
 import { clsx } from 'clsx';
 import { Loader2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import {
   forwardRef,
   useEffect,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -13,6 +15,8 @@ import {
 } from 'react';
 import type { Priority, TaskStatus } from '@tt/shared';
 import { PRIORITY_LABEL, STATUS_LABEL } from '@/lib/format';
+import type { Mood } from '@/lib/mascot';
+import { Azrael } from './Azrael';
 
 export const cx = clsx;
 
@@ -20,11 +24,11 @@ export const cx = clsx;
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline';
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/60',
-  secondary: 'bg-surface-2 text-fg hover:bg-line',
-  ghost: 'text-muted hover:bg-surface-2 hover:text-fg',
-  outline: 'border border-brand-600 text-brand-700 hover:bg-brand-50 dark:border-brand-400 dark:text-brand-300 dark:hover:bg-brand-900/30',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+  primary: 'sticker-sm press bg-sun text-on-accent',
+  secondary: 'sticker-sm press bg-surface text-fg',
+  outline: 'sticker-sm press bg-surface text-fg',
+  danger: 'sticker-sm press bg-tomato text-on-accent',
+  ghost: 'rounded-xl text-fg hover:bg-surface-2',
 };
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -43,8 +47,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cx(
-        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-colors duration-150 disabled:cursor-not-allowed',
-        size === 'sm' ? 'h-9 px-3 text-sm' : 'h-11 px-4 text-sm',
+        'inline-flex cursor-pointer items-center justify-center gap-2 font-bold whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-55',
+        size === 'sm' ? 'h-9 px-3 text-sm' : 'h-11 px-4 text-[15px]',
         VARIANT[variant],
         className,
       )}
@@ -56,7 +60,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-/** Square icon button; `label` is required for screen readers. */
+/** Square icon button; `label` is required for screen readers. The tone colours its hover fill. */
 export function IconButton({
   label,
   className,
@@ -65,11 +69,11 @@ export function IconButton({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; tone?: 'default' | 'success' | 'info' | 'warn' | 'danger' }) {
   const tones = {
-    default: 'text-muted hover:bg-surface-2 hover:text-fg',
-    success: 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/30',
-    info: 'text-sky-600 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-900/30',
-    warn: 'text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-900/30',
-    danger: 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30',
+    default: 'hover:bg-surface-2',
+    success: 'hover:bg-mint hover:text-on-accent',
+    info: 'hover:bg-sky hover:text-on-accent',
+    warn: 'hover:bg-sun hover:text-on-accent',
+    danger: 'hover:bg-tomato hover:text-on-accent',
   };
   return (
     <button
@@ -77,7 +81,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cx(
-        'inline-flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 disabled:opacity-50',
+        'inline-flex size-9 cursor-pointer items-center justify-center rounded-xl border-2 border-transparent text-fg transition-colors duration-150 hover:border-ink disabled:opacity-50',
         tones[tone],
         className,
       )}
@@ -91,14 +95,14 @@ export function IconButton({
 // ------------------------------------------------------------------ Card
 
 export function Card({ className, children, as: As = 'section' }: { className?: string; children: ReactNode; as?: 'section' | 'div' | 'article' }) {
-  return <As className={cx('rounded-2xl border border-line bg-surface', className)}>{children}</As>;
+  return <As className={cx('sticker', className)}>{children}</As>;
 }
 
 export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
+    <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6">
       <div className="min-w-0">
-        <h2 className="text-lg font-semibold text-fg">{title}</h2>
+        <h2 className="text-xl font-extrabold text-fg">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
       </div>
       {action}
@@ -109,47 +113,36 @@ export function CardHeader({ title, subtitle, action }: { title: ReactNode; subt
 // ------------------------------------------------------------------ Badges
 
 const STATUS_STYLE: Record<TaskStatus, string> = {
-  todo: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  doing: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300',
-  waiting: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  done: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
-  cancelled: 'bg-zinc-100 text-zinc-500 line-through dark:bg-zinc-800 dark:text-zinc-400',
-};
-const STATUS_DOT: Record<TaskStatus, string> = {
-  todo: 'bg-slate-400',
-  doing: 'bg-sky-500',
-  waiting: 'bg-amber-500',
-  done: 'bg-emerald-500',
-  cancelled: 'bg-zinc-400',
+  todo: 'bg-surface text-fg',
+  doing: 'bg-sky text-on-accent',
+  waiting: 'bg-grape text-on-accent',
+  done: 'bg-mint text-on-accent',
+  cancelled: 'bg-surface-2 text-muted line-through',
 };
 
 export function StatusBadge({ status }: { status: TaskStatus }) {
   return (
-    <span className={cx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold', STATUS_STYLE[status])}>
-      <span className={cx('size-1.5 rounded-full', STATUS_DOT[status])} aria-hidden />
+    <span className={cx('inline-flex items-center rounded-lg border-2 border-ink px-2 py-px text-xs font-bold whitespace-nowrap', STATUS_STYLE[status])}>
       {STATUS_LABEL[status]}
     </span>
   );
 }
 
-const PRIORITY_STYLE: Record<Priority, string> = {
-  high: 'text-red-700 bg-red-50 ring-red-200 dark:text-red-300 dark:bg-red-900/30 dark:ring-red-800',
-  normal: 'text-muted bg-surface-2 ring-line',
-  low: 'text-emerald-700 bg-emerald-50 ring-emerald-200 dark:text-emerald-300 dark:bg-emerald-900/30 dark:ring-emerald-800',
-};
-
+/** Only "high" gets a loud chip; normal and low stay quiet so the list doesn't shout. */
 export function PriorityBadge({ priority }: { priority: Priority }) {
-  return (
-    <span className={cx('inline-flex whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset', PRIORITY_STYLE[priority])}>
-      {PRIORITY_LABEL[priority]}
-    </span>
-  );
+  if (priority === 'high')
+    return (
+      <span className="inline-flex items-center rounded-lg border-2 border-ink bg-tomato px-2 py-px text-xs font-bold whitespace-nowrap text-on-accent">
+        !! {PRIORITY_LABEL.high}
+      </span>
+    );
+  return <span className="text-xs font-semibold whitespace-nowrap text-muted">{PRIORITY_LABEL[priority]}</span>;
 }
 
 export function ProjectChip({ name, color }: { name: string; color: string }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 truncate text-sm text-fg">
-      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
+    <span className="inline-flex max-w-full items-center gap-1.5 truncate text-sm font-semibold text-fg">
+      <span className="size-3 shrink-0 rounded-full border-2 border-ink" style={{ backgroundColor: color }} aria-hidden />
       <span className="truncate">{name}</span>
     </span>
   );
@@ -157,11 +150,11 @@ export function ProjectChip({ name, color }: { name: string; color: string }) {
 
 export function CountBadge({ children, tone = 'brand' }: { children: ReactNode; tone?: 'brand' | 'red' | 'muted' }) {
   const t = {
-    brand: 'bg-brand-600 text-white',
-    red: 'bg-red-500 text-white',
-    muted: 'bg-surface-2 text-muted',
+    brand: 'bg-ink text-bg',
+    red: 'bg-tomato text-on-accent border-2 border-ink',
+    muted: 'bg-surface-2 text-fg',
   }[tone];
-  return <span className={cx('inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold leading-5', t)}>{children}</span>;
+  return <span className={cx('inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs leading-5 font-extrabold tabular-nums', t)}>{children}</span>;
 }
 
 // ------------------------------------------------------------------ Form controls
@@ -170,7 +163,7 @@ export function CountBadge({ children, tone = 'brand' }: { children: ReactNode; 
 const width = (className?: string) => (/(^|\s)w-/.test(className ?? '') ? undefined : 'w-full');
 
 const field =
-  'h-11 rounded-xl border border-line bg-surface px-3 text-sm text-fg placeholder:text-muted/70 transition-colors focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/25 disabled:opacity-60';
+  'h-11 rounded-xl border-2 border-ink bg-surface px-3 text-[15px] text-fg placeholder:text-muted/80 transition-shadow focus:shadow-[3px_3px_0_var(--color-sun)] focus:outline-none disabled:opacity-60';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={cx(field, width(className), className)} {...rest} />;
@@ -178,22 +171,24 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cx(field, width(className), 'cursor-pointer pr-8', className)} {...rest}>
+    <select className={cx(field, width(className), 'cursor-pointer pr-8 font-semibold', className)} {...rest}>
       {children}
     </select>
   );
 }
 
+export const textareaClass = cx(field, 'h-auto w-full py-2.5');
+
 export function Field({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-fg">
+      <label htmlFor={id} className="block text-sm font-bold text-fg">
         {label}
       </label>
       {children(id)}
       {error ? (
-        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+        <p className="text-sm font-semibold text-tomato" role="alert">
           {error}
         </p>
       ) : (
@@ -207,7 +202,7 @@ export function Toggle({ checked, onChange, label, description }: { checked: boo
   return (
     <label className="flex cursor-pointer items-start justify-between gap-4">
       <span>
-        <span className="block text-sm font-medium text-fg">{label}</span>
+        <span className="block text-sm font-bold text-fg">{label}</span>
         {description && <span className="block text-xs text-muted">{description}</span>}
       </span>
       <button
@@ -216,9 +211,14 @@ export function Toggle({ checked, onChange, label, description }: { checked: boo
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={cx('relative mt-0.5 h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors', checked ? 'bg-brand-600' : 'bg-line')}
+        className={cx('relative mt-0.5 h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-ink transition-colors', checked ? 'bg-mint' : 'bg-surface-2')}
       >
-        <span className={cx('absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform', checked ? 'translate-x-5' : 'translate-x-0')} />
+        <span
+          className={cx(
+            'absolute top-0.5 left-0.5 size-5 rounded-full border-2 border-ink bg-surface transition-transform duration-200',
+            checked ? 'translate-x-5' : 'translate-x-0',
+          )}
+        />
       </button>
     </label>
   );
@@ -227,18 +227,18 @@ export function Toggle({ checked, onChange, label, description }: { checked: boo
 // ------------------------------------------------------------------ Feedback
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cx('size-5 animate-spin text-brand-600', className)} aria-label="Memuat" />;
+  return <Loader2 className={cx('size-5 animate-spin text-fg', className)} aria-label="Memuat" />;
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx('animate-pulse rounded-lg bg-surface-2', className)} aria-hidden />;
+  return <div className={cx('animate-pulse rounded-xl bg-surface-2', className)} aria-hidden />;
 }
 
-export function EmptyState({ image, title, children }: { image?: string; title: string; children?: ReactNode }) {
+export function EmptyState({ mood = 'idle', title, children }: { mood?: Mood; title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center px-6 py-10 text-center">
-      {image && <img src={image} alt="" className="mb-3 size-24" />}
-      <p className="font-semibold text-fg">{title}</p>
+    <div className="flex flex-col items-center px-6 py-8 text-center">
+      <Azrael mood={mood} size={112} className="mb-2" />
+      <p className="text-lg font-extrabold text-fg">{title}</p>
       {children && <div className="mt-1 max-w-sm text-sm text-muted">{children}</div>}
     </div>
   );
@@ -256,11 +256,40 @@ export function Menu({
   align?: 'left' | 'right';
 }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+
+  // The panel is portalled to <body> with fixed coordinates, so cards with overflow-hidden
+  // can't clip it; it opens upward when there is no room below the trigger.
+  useLayoutEffect(() => {
+    if (!open) return setPos(null);
+    const place = () => {
+      const a = anchor.current?.getBoundingClientRect();
+      const p = panel.current;
+      if (!a || !p) return;
+      const gap = 8;
+      const h = p.offsetHeight;
+      const w = p.offsetWidth;
+      const below = a.bottom + gap + h <= window.innerHeight - gap;
+      const top = below ? a.bottom + gap : Math.max(gap, a.top - gap - h);
+      const raw = align === 'right' ? a.right - w : a.left;
+      setPos({ top, left: Math.min(Math.max(gap, raw), window.innerWidth - w - gap) });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, align]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!anchor.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('mousedown', onDown);
@@ -270,20 +299,22 @@ export function Menu({
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
   return (
-    <div ref={ref} className="relative inline-block">
+    <div ref={anchor} className="relative inline-block">
       {trigger({ onClick: () => setOpen((o) => !o), 'aria-expanded': open, 'aria-haspopup': 'menu' })}
-      {open && (
-        <div
-          role="menu"
-          className={cx(
-            'absolute z-30 mt-1 min-w-44 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-lg shadow-black/10',
-            align === 'right' ? 'right-0' : 'left-0',
-          )}
-        >
-          {children(() => setOpen(false))}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div
+            ref={panel}
+            role="menu"
+            style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
+            className="sticker fixed z-50 min-w-48 overflow-hidden py-1.5"
+          >
+            {children(() => setOpen(false))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -295,8 +326,8 @@ export function MenuItem({ onClick, children, icon, danger }: { onClick: () => v
       role="menuitem"
       onClick={onClick}
       className={cx(
-        'flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors hover:bg-surface-2',
-        danger ? 'text-red-600 dark:text-red-400' : 'text-fg',
+        'flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold text-fg transition-colors',
+        danger ? 'hover:bg-tomato hover:text-on-accent' : 'hover:bg-sun hover:text-on-accent',
       )}
     >
       {icon}
@@ -322,15 +353,15 @@ export function Drawer({ open, onClose, title, children }: { open: boolean; onCl
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
+    <div className="fixed inset-0 z-40 flex justify-end sm:p-3">
+      <div className="absolute inset-0 bg-[#1f1b2e]/45" onClick={onClose} aria-hidden />
       <div
         ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="relative flex h-full w-full max-w-lg flex-col overflow-y-auto border-l border-line bg-surface shadow-2xl outline-none"
+        className="sticker relative flex h-full w-full max-w-lg flex-col overflow-y-auto rounded-none outline-none sm:rounded-[1.25rem]"
       >
         {children}
       </div>

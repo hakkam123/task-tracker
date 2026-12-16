@@ -29,11 +29,48 @@ services:
       NODE_ENV: production
       DATABASE_URL: mysql://${MYSQL_USER:-tasktracker}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-tasktracker}
       RUN_MIGRATIONS: "true"
+      # Behind nginx + HTTPS the session cookie must be Secure.
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
     depends_on:
       mysql:
         condition: service_healthy
+    # Healthcheck comes from api.Dockerfile (GET /healthz); web waits for it.
+    # Only reachable from the VPS itself (debugging); the public entry point is nginx.
     ports:
       - "127.0.0.1:3000:3000"
 
+  web:
+    build:
+      context: ..
+      dockerfile: docker/web.Dockerfile
+      args:
+        VITE_TELEGRAM_BOT_USERNAME: ${VITE_TELEGRAM_BOT_USERNAME:-}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env, e.g. tasks.example.com}
+      # Only substitute ${DOMAIN}; nginx's own $variables stay untouched.
+      NGINX_ENVSUBST_FILTER: ^DOMAIN$$
+    # Reload every 6 h so renewed certificates are picked up without a restart.
+    command: ["/bin/sh", "-c", "while :; do sleep 6h; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g 'daemon off;'"]
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./certs:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+
+  certbot:
+    image: certbot/certbot:v3.1.0
+    restart: unless-stopped
+    volumes:
+      - ./certs:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    # First certificate: scripts/init-letsencrypt.sh. After that this loop renews (certbot only acts < 30 days left).
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
+
 volumes:
   mysql-data:
+  certbot-www:

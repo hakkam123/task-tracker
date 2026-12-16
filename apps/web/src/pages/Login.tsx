@@ -1,8 +1,9 @@
 import { LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import helloUrl from '@mascot/hello.svg';
+import { Azrael } from '@/components/Azrael';
 import { Button, Field, Input } from '@/components/ui';
+import type { Mood } from '@/lib/mascot';
 import { useAuthMutations, useMe } from '@/lib/queries';
 
 export function LoginPage() {
@@ -13,8 +14,12 @@ export function LoginPage() {
   const from = (loc.state as { from?: string } | null)?.from ?? '/';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [focus, setFocus] = useState<'email' | 'password' | null>(null);
 
   if (me) return <Navigate to={from} replace />;
+
+  // Azrael waves, watches you type your email, and politely covers his eyes for the password.
+  const mood: Mood = login.isError ? 'confused' : focus === 'password' ? 'shy' : focus === 'email' ? 'curious' : 'hello';
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -22,27 +27,57 @@ export function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-bg px-4 py-10">
+    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center text-center">
-          <img src={helloUrl} alt="Azrael, burung hantu maskot" className="size-28" />
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-fg">Halo lagi!</h1>
-          <p className="mt-1 text-sm text-muted">Masuk untuk melihat task-mu.</p>
+        <div className="relative z-10 -mb-6 flex justify-center">
+          <Azrael mood={mood} size={170} follow label="Azrael, burung hantu maskot" />
         </div>
-        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-surface p-6 shadow-sm">
+        <form onSubmit={submit} className="sticker space-y-4 p-6 pt-9">
+          <div className="text-center">
+            <h1 className="text-3xl font-extrabold text-fg">
+              Halo <span className="marker">lagi!</span>
+            </h1>
+            <p className="mt-1 text-sm text-muted">Masuk dulu, task-mu sudah menunggu.</p>
+          </div>
           <Field label="Email">
-            {(id) => <Input id={id} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />}
+            {(id) => (
+              <Input
+                id={id}
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onFocus={() => setFocus('email')}
+                onBlur={() => setFocus(null)}
+                required
+                autoFocus
+              />
+            )}
           </Field>
           <Field label="Password" error={login.error?.message}>
             {(id) => (
-              <Input id={id} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <Input
+                id={id}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (login.isError) login.reset();
+                }}
+                onFocus={() => setFocus('password')}
+                onBlur={() => setFocus(null)}
+                required
+              />
             )}
           </Field>
           <Button type="submit" className="w-full" loading={login.isPending} icon={<LogIn className="size-4" />}>
             Masuk
           </Button>
         </form>
-        <p className="mt-4 text-center text-xs text-muted">Akun dibuat lewat CLI: npm run user:create</p>
+        <p className="mt-5 text-center text-xs text-muted">
+          Akun dibuat lewat CLI: <code className="font-bold">npm run user:create</code>
+        </p>
       </div>
     </main>
   );

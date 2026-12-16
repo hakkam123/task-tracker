@@ -1,3 +1,9 @@
+/** Service-worker cache for GET /api/v1/* (see vite.config.ts). */
+export const API_CACHE = 'tt-api';
+
+/** Drop cached API responses so the next person on this device sees nothing offline. */
+export const clearApiCache = () => (typeof caches === 'undefined' ? Promise.resolve(false) : caches.delete(API_CACHE));
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -12,10 +18,15 @@ export class ApiError extends Error {
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 export async function api<T>(path: string, opts: { method?: Method; body?: unknown } = {}): Promise<T> {
+  const method = opts.method ?? 'GET';
+  // Offline the app is read-only: refuse writes up front instead of letting them hang.
+  if (method !== 'GET' && typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new ApiError(0, 'offline', 'Sedang offline. Perubahan baru bisa disimpan setelah tersambung lagi.');
+  }
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
-      method: opts.method ?? 'GET',
+      method,
       credentials: 'include',
       headers: opts.body !== undefined ? { 'content-type': 'application/json' } : {},
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,

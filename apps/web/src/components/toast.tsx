@@ -30,17 +30,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={t.id}
               role={t.tone === 'error' ? 'alert' : 'status'}
-              className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-fg shadow-lg shadow-black/10"
+              className="sticker pointer-events-auto flex w-full max-w-sm items-center gap-3 px-3 py-2.5 text-sm font-semibold text-fg"
             >
-              <I
+              <span
                 className={cx(
-                  'mt-0.5 size-5 shrink-0',
-                  t.tone === 'success' && 'text-emerald-500',
-                  t.tone === 'error' && 'text-red-500',
-                  t.tone === 'info' && 'text-brand-500',
+                  'flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink text-on-accent',
+                  t.tone === 'success' && 'bg-mint',
+                  t.tone === 'error' && 'bg-tomato',
+                  t.tone === 'info' && 'bg-sky',
                 )}
                 aria-hidden
-              />
+              >
+                <I className="size-4" />
+              </span>
               <p className="flex-1">{t.text}</p>
               <button
                 type="button"
