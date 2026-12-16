@@ -2,7 +2,7 @@
 
 Tracker tugas pribadi: tangkap task lewat Telegram/WhatsApp, diingatkan otomatis, pantau di dashboard PWA. Spesifikasi: [TASK_TRACKER_SPEC.md](TASK_TRACKER_SPEC.md).
 
-**Status:** M1 (backend), M2 (parser + bot Telegram), M3 (reminder) selesai. Dashboard (M4) menyusul.
+**Status:** M1 (backend), M2 (parser + bot Telegram), M3 (reminder), M4 (dashboard web) selesai. PWA & deploy (M5) menyusul.
 
 ![Azrael, maskot bot](assets/mascot/sheet.png)
 
@@ -10,7 +10,7 @@ Tracker tugas pribadi: tangkap task lewat Telegram/WhatsApp, diingatkan otomatis
 
 ```
 apps/api          Fastify + Drizzle (MySQL). Modul: auth, tasks, projects, settings, dashboard
-apps/web          React PWA (M4)
+apps/web          Dashboard React (Vite, Tailwind, TanStack Query)
 assets/mascot     Maskot Azrael (SVG, hasil `npm run mascot`)
 packages/shared   Skema zod, tipe DTO, parser tanggal Indonesia (dipakai API dan web)
 docker/           Dockerfile api, compose
@@ -28,7 +28,10 @@ mysql -uroot -e "CREATE DATABASE tasktracker CHARACTER SET utf8mb4 COLLATE utf8m
 npm run db:migrate
 npm run user:create -- --email kamu@example.com --name "Nama Kamu"   # password ditanya
 npm run dev:api                           # http://localhost:3000/healthz
+npm run dev:web                           # http://localhost:5173 (proxy /api → :3000)
 ```
+
+Kalau API berjalan di port lain: `API_PROXY_TARGET=http://127.0.0.1:3100 npm run dev:web`.
 
 Tidak ada registrasi publik; user dibuat lewat CLI. Ganti password: `npm run user:create` tidak bisa menimpa, gunakan `npx tsx --env-file=.env apps/api/src/cli.ts user:password --email ...`.
 
@@ -37,7 +40,7 @@ Tidak ada registrasi publik; user dibuat lewat CLI. Ganti password: `npm run use
 1. Buka [@BotFather](https://t.me/BotFather) → `/newbot`. Nama: `Azrael`, username mis. `azraelbot` (harus diakhiri "bot"; kalau sudah dipakai, coba `azrael_task_bot`).
 2. Salin token ke `.env` → `TELEGRAM_BOT_TOKEN=...`, lalu jalankan ulang `npm run dev:api`. Bot memakai long polling, jadi tidak butuh domain.
 3. Foto profil: di BotFather `/setuserpic`, kirim `apps/api/assets/mascot/avatar.png`.
-4. Hubungkan akunmu: `npm run pair:code -- --email kamu@example.com`, lalu kirim 6 digit kodenya ke bot (berlaku 10 menit). Nanti (M4) kode ini dibuat dari halaman Settings di web. Chat yang belum terhubung diabaikan.
+4. Hubungkan akunmu: `npm run pair:code -- --email kamu@example.com`, lalu kirim 6 digit kodenya ke bot (berlaku 10 menit). Cara yang lebih mudah: buka **Settings → Hubungkan Telegram** di web; kodenya tampil dengan hitung mundur dan halaman otomatis mendeteksi saat chat terhubung. Isi `VITE_TELEGRAM_BOT_USERNAME` agar muncul tombol “Buka Telegram” (deep link `t.me/<bot>?start=<kode>`). Chat yang belum terhubung diabaikan.
 5. Kirim pesan biasa untuk membuat task:
 
 ```
@@ -95,6 +98,16 @@ curl http://127.0.0.1:3000/healthz
 
 Migrasi dijalankan otomatis saat container api start (`RUN_MIGRATIONS=true`). Port api hanya di-bind ke `127.0.0.1`; nginx + HTTPS ditambahkan di M5.
 
+## Dashboard web
+
+- **Dashboard**: kartu sambutan dengan Azrael + carousel “Hari ini sekilas”, 4 kartu statistik (klik → Tasks terfilter), quick-add, tabel pending dengan tab per project, panel Upcoming dan Inbox (kategorikan langsung).
+- **Quick-add** memakai parser yang sama dengan bot (`packages/shared`), dengan pratinjau sebelum disimpan: `besok jam 3 kirim laporan #kerja !tinggi`. `#project` yang belum ada dibuat otomatis (bisa dimatikan di Settings).
+- **Tasks**: cari, filter status/project/prioritas/tenggat/rentang tanggal, urutkan, paginasi; semua filter tersimpan di URL. Klik judul → drawer untuk edit dan riwayat (“Ditandai selesai lewat Telegram”).
+- **Projects**: buat, ganti nama/warna, arsip, hapus (task pindah ke Inbox), progres.
+- **Settings**: hubungkan Telegram, zona waktu, jam ringkasan harian, reminder default, jam tenang, auto-buat project.
+- Light/dark, responsif (sidebar jadi drawer di mobile), fokus keyboard terlihat, hormati `prefers-reduced-motion`.
+- Sinkron dengan chat: data di-refetch tiap 20 detik dan saat tab kembali fokus, jadi aksi dari Telegram langsung terlihat.
+
 ## Test
 
 ```bash
@@ -114,6 +127,7 @@ Semua route kecuali `auth/login` butuh cookie sesi (`tt_session`, httpOnly, sign
 | GET | `/auth/me` | user saat ini |
 | GET | `/tasks` | filter: `status=todo,doing`, `priority=high`, `project=<id>\|inbox`, `dueFrom`, `dueTo`, `overdue=true`, `q`, `sort=due\|created\|updated\|priority`, `limit`, `offset` |
 | POST | `/tasks` | `{title, notes?, projectId?, priority?, status?, dueAt?}` |
+| POST | `/tasks/quick` | `{text}` → diparse seperti pesan bot; `{task, projectCreated}` |
 | GET/PATCH/DELETE | `/tasks/:id` | |
 | POST | `/tasks/:id/status` | `{status}` |
 | POST | `/tasks/:id/snooze` | `{duration:"1h"\|"30m"\|"2d"}` atau `{until: ISO}` |

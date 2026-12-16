@@ -61,6 +61,14 @@ export class ProjectsService {
     });
   }
 
+  /** Finds a project by name, creating it when allowed. Returns null when missing and not allowed. */
+  async findOrCreate(userId: number, name: string, create: boolean): Promise<{ project: ProjectDto; created: boolean } | null> {
+    const found = await this.findByName(userId, name);
+    if (found) return { project: await this.get(userId, found.id), created: false };
+    if (!create) return null;
+    return { project: await this.create(userId, { name }), created: true };
+  }
+
   async create(userId: number, input: CreateProjectInput): Promise<ProjectDto> {
     let color = input.color;
     if (!color) {

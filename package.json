@@ -11,7 +11,8 @@
   },
   "scripts": {
     "dev:api": "npm run dev -w @tt/api",
-    "build": "npm run build -w @tt/api",
+    "dev:web": "npm run dev -w @tt/web",
+    "build": "npm run build -w @tt/api && npm run build -w @tt/web",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",

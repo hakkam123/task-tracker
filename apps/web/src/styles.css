@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Semantic surface tokens; components never use raw hex. */
+:root {
+  --bg: #f6f6fb;
+  --surface: #ffffff;
+  --surface-2: #f2f1f9;
+  --line: #e6e5f0;
+  --fg: #1c1a33;
+  --muted: #64637d;
+  --glance: #fff8e6;
+  --glance-line: #f8d78a;
+  color-scheme: light;
+}
+.dark {
+  --bg: #0e0e1a;
+  --surface: #17172a;
+  --surface-2: #202036;
+  --line: #2c2c46;
+  --fg: #ececf8;
+  --muted: #a3a2bf;
+  --glance: #2a2414;
+  --glance-line: #6b5520;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-glance: var(--glance);
+  --color-glance-line: var(--glance-line);
+}
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Brand: Azrael's indigo. */
+  --color-brand-50: #f0efff;
+  --color-brand-100: #e3e1fe;
+  --color-brand-200: #c9c6fc;
+  --color-brand-300: #a7a2f7;
+  --color-brand-400: #847eee;
+  --color-brand-500: #6660e3;
+  --color-brand-600: #5048d0;
+  --color-brand-700: #433cb2;
+  --color-brand-800: #383291;
+  --color-brand-900: #2e2a73;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+}
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

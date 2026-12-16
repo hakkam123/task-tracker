@@ -85,6 +85,9 @@ export const updateTaskInputSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Tidak ada perubahan');
 export type UpdateTaskInput = z.infer<typeof updateTaskInputSchema>;
 
+/** Free text like the chat bot: "besok jam 3 sore laporan #kerja !tinggi". */
+export const quickAddInputSchema = z.object({ text: z.string().trim().min(1).max(500) });
+
 export const changeStatusInputSchema = z.object({ status: taskStatusSchema });
 
 /** Either an absolute time or a relative duration like "1h", "30m", "2d". */
