@@ -137,7 +137,7 @@ Asumsi: VPS Ubuntu 22.04/24.04, punya domain, dan bot Telegram memakai long poll
    cp .env.example .env && chmod 600 .env
    nano .env
    ```
-   Wajib diisi: `SESSION_SECRET` (`openssl rand -base64 48`), `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `DOMAIN`, `LETSENCRYPT_EMAIL`, `TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_BOT_USERNAME`, dan `NODE_ENV=production`. Opsional: `LLM_FALLBACK=groq` + `GROQ_API_KEY`.
+   Wajib diisi: `SESSION_SECRET` (`openssl rand -base64 48`), `MYSQL_ROOT_PASSWORD`, `MYSQL_PASSWORD`, `DOMAIN`, `LETSENCRYPT_EMAIL`, `TELEGRAM_BOT_TOKEN`, `VITE_TELEGRAM_BOT_USERNAME`, dan `NODE_ENV=production`. Opsional: `LLM_FALLBACK=on` + `GROQ_API_KEY`.
 4. **Cek kesiapan VPS** (hanya membaca, tidak mengubah apa pun): Docker, RAM/disk, isi `.env`, DNS sudah mengarah ke IP VPS, port 80/443 bebas, ufw.
    ```bash
    docker/scripts/preflight.sh
