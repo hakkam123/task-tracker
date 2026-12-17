@@ -22,7 +22,8 @@ export const taskRoutes: FastifyPluginAsync = async (app) => {
     const user = requireUser(req);
     const { text } = parse(quickAddInputSchema, req.body);
     const s = await settings.get(user.id);
-    const r = parseTaskText(text, { now: new Date(), timezone: s.timezone });
+    const knownProjects = (await projects.list(user.id)).map((p) => p.name);
+    const r = parseTaskText(text, { now: new Date(), timezone: s.timezone, knownProjects });
     if (!r.ok) throw new AppError(400, r.reason, r.message);
     const resolved = r.project ? await projects.findOrCreate(user.id, r.project, s.autoCreateProjects) : null;
     const task = await tasks.create(

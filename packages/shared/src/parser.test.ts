@@ -185,3 +185,39 @@ describe('parseSnooze', () => {
     expect(parseSnooze('0h', opts())).toBeNull();
   });
 });
+
+describe('parseTaskText: month typos', () => {
+  it('tanggal 21 dsember', () => {
+    const r = ok('harus nyiapin sistem sto tanggal 21 dsember');
+    expect(r.title).toBe('harus nyiapin sistem sto');
+    expect(local(r.dueAt)).toBe('2026-12-21 09:00');
+  });
+  it('one typo in a long month name', () => {
+    expect(dueOf('5 novmber 2027 reuni')).toBe('2027-11-05 09:00');
+    expect(dueOf('3 agstus 2027 libur')).toBe('2027-08-03 09:00');
+  });
+  it('does not turn ordinary words into months', () => {
+    expect(ok('beli 3 karet')).toMatchObject({ title: 'beli 3 karet', dueAt: null });
+    expect(ok('beli 2 roti')).toMatchObject({ title: 'beli 2 roti', dueAt: null });
+    expect(ok('tanggal 25 bayar kos').title).toBe('bayar kos');
+  });
+});
+
+describe('parseTaskText: known project at the end', () => {
+  const known = { knownProjects: ['Magang', 'Skripsi', 'Tugas Akhir'] };
+  it('takes a trailing existing project name without #', () => {
+    const r = ok('siapin sistem sto tanggal 21 desember magang', known);
+    expect(r).toMatchObject({ title: 'siapin sistem sto', project: 'Magang' });
+    expect(local(r.dueAt)).toBe('2026-12-21 09:00');
+  });
+  it('accepts "proyek <name>" and multi-word names', () => {
+    expect(ok('revisi bab 2 proyek skripsi', known)).toMatchObject({ title: 'revisi bab 2', project: 'Skripsi' });
+    expect(ok('cari referensi tugas akhir', known)).toMatchObject({ title: 'cari referensi', project: 'Tugas Akhir' });
+  });
+  it('leaves unknown words, a #tag, or a title that is only the name alone', () => {
+    expect(ok('beli kopi', known).project).toBeNull();
+    expect(ok('besok laporan magang #kerja', known)).toMatchObject({ title: 'laporan magang', project: 'kerja' });
+    expect(ok('magang', known)).toMatchObject({ title: 'magang', project: null });
+    expect(ok('laporan magang').project).toBeNull();
+  });
+});

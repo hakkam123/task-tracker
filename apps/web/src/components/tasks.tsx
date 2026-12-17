@@ -206,7 +206,11 @@ export function QuickAdd({ tz, projects, variant = 'card' }: { tz: string; proje
   const online = useOnline();
 
   // Same parser as the bot, so what you see is what gets saved.
-  const preview = useMemo(() => (text.trim() ? parseTaskText(text, { now: new Date(), timezone: tz }) : null), [text, tz]);
+  const projectNames = useMemo(() => projects.map((p) => p.name), [projects]);
+  const preview = useMemo(
+    () => (text.trim() ? parseTaskText(text, { now: new Date(), timezone: tz, knownProjects: projectNames }) : null),
+    [text, tz, projectNames],
+  );
   const projectExists = (name: string) => projects.some((p) => p.name.toLowerCase() === name.toLowerCase());
 
   // Azrael leans in while you type and scratches his head when the text doesn't parse.

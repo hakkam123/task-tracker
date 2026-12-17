@@ -395,6 +395,40 @@ describe('LLM fallback', () => {
     expect((await services.tasks.list(userId)).items[0]).toMatchObject({ title: 'deploy', source: 'whatsapp' });
   });
 
+  it('files a message ending in an existing project name there, without #', async () => {
+    const chat = makeChat();
+    await pair(chat);
+    await services.projects.create(userId, { name: 'Magang' });
+    const m = await one(tg(chat, 'siapin sistem sto tanggal 21 dsember magang'));
+    const task = await services.tasks.get(userId, idIn(m));
+    expect(task).toMatchObject({ title: 'siapin sistem sto', dueAt: '2026-12-21T02:00:00.000Z' });
+    expect(task.projectId).not.toBeNull();
+  });
+
+  it('asks the LLM to shorten a wordy message, keeping the date the rules read', async () => {
+    const llm = fakeLlm({ title: 'Siapkan sistem STO sparepart', dueAt: null, project: 'Magang', priority: null });
+    const chat = makeChat(llm);
+    await pair(chat);
+    await services.projects.create(userId, { name: 'Magang' });
+    const text = 'bakal ada sto sparepart machine, harus nyiapin sistem sto tanggal 21 dsember magang';
+    const m = await one(tg(chat, text));
+    expect(llm.parse).toHaveBeenCalledWith(text, expect.objectContaining({ projects: ['Magang'] }));
+    expect(m.text).toContain('Siapkan sistem STO sparepart');
+    expect(m.text).toContain('Magang');
+
+    await chat.handleAction({ channel: 'telegram', externalId: CHAT, data: m.buttons![0]![0]!.data });
+    const task = (await services.tasks.list(userId)).items[0]!;
+    expect(task).toMatchObject({ title: 'Siapkan sistem STO sparepart', dueAt: '2026-12-21T02:00:00.000Z', notes: text });
+  });
+
+  it('saves a wordy message as is when the LLM fails', async () => {
+    const chat = makeChat(fakeLlm(null));
+    await pair(chat);
+    const text = 'nanti kalau sempat tolong beresin lemari baju yang di kamar belakang';
+    const m = await one(tg(chat, text));
+    expect((await services.tasks.get(userId, idIn(m))).title).toBe(text);
+  });
+
   it('falls back to the rule result when the LLM finds no date or fails', async () => {
     const chat = makeChat(fakeLlm(null));
     await pair(chat);

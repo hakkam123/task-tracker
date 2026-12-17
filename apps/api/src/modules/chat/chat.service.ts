@@ -44,9 +44,13 @@ interface Ctx {
 interface Pending {
   token: string;
   userId: number;
-  draft: LlmDraft;
+  draft: LlmDraft & { notes: string | null };
   expiresAt: number;
 }
+
+/** Titles this long are usually a whole sentence; with the LLM on, it proposes a shorter one. */
+const WORDY_TITLE_WORDS = 9;
+const countWords = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
 const PENDING_TTL_MS = 15 * 60_000;
 const LIST_LIMIT = 30;
@@ -189,21 +193,40 @@ export class ChatService {
   // ------------------------------------------------------------------ free text
 
   private async createFromText(ctx: Ctx, text: string): Promise<OutgoingMessage[]> {
-    const r = parseTaskText(text, { now: ctx.now, timezone: ctx.timezone });
+    const projects = (await this.d.projects.list(ctx.userId)).map((p) => p.name);
+    const r = parseTaskText(text, { now: ctx.now, timezone: ctx.timezone, knownProjects: projects });
     const unsure = (!r.ok && r.reason !== 'empty_title') || (r.ok && r.unparsedTemporal.length > 0);
+    // A chatty message ("bakal ada ..., harus ...") makes a poor title: let the model tidy it.
+    const wordy = r.ok && countWords(r.title) >= WORDY_TITLE_WORDS;
 
-    if (unsure && this.d.llm) {
-      const draft = await this.d.llm.parse(text, { now: ctx.now, timezone: ctx.timezone });
+    if ((unsure || wordy) && this.d.llm) {
+      const draft = await this.d.llm.parse(text, { now: ctx.now, timezone: ctx.timezone, projects });
+      if (draft && r.ok && !unsure) {
+        // Only the wording was the problem: what the rules read for sure stays.
+        return [this.proposeDraft(ctx, {
+          title: draft.title,
+          dueAt: r.dueAt ?? draft.dueAt,
+          project: r.project ?? draft.project,
+          priority: r.priority ?? draft.priority,
+        }, text)];
+      }
       // Only ask when the model found something the rules did not.
-      if (draft && (!r.ok || draft.dueAt)) return [this.proposeDraft(ctx, draft)];
+      if (draft && (!r.ok || draft.dueAt)) return [this.proposeDraft(ctx, draft, text)];
     }
     if (!r.ok) return [{ text: `🤔 ${r.message}`, ...(r.reason === 'ambiguous' ? { image: 'confused' as const } : {}) }];
     return [await this.saveDraft(ctx, r, '🦉 Siap, dicatat!')];
   }
 
-  private proposeDraft(ctx: Ctx, draft: LlmDraft): OutgoingMessage {
+  private proposeDraft(ctx: Ctx, draft: LlmDraft, original: string): OutgoingMessage {
     const token = randomBytes(4).toString('hex');
-    this.pending.set(this.key(ctx), { token, userId: ctx.userId, draft, expiresAt: ctx.now.getTime() + PENDING_TTL_MS });
+    // The model's title is a summary, so the message as written is kept as the task's notes.
+    const notes = draft.title.trim().toLowerCase() === original.trim().toLowerCase() ? null : original.trim();
+    this.pending.set(this.key(ctx), {
+      token,
+      userId: ctx.userId,
+      draft: { ...draft, notes },
+      expiresAt: ctx.now.getTime() + PENDING_TTL_MS,
+    });
     const lines = [
       '🦉 Aku bacanya begini, benar?',
       '',
@@ -230,7 +253,7 @@ export class ChatService {
 
   private async saveDraft(
     ctx: Ctx,
-    draft: { title: string; dueAt: Date | null; project: string | null; priority: Priority | null },
+    draft: { title: string; dueAt: Date | null; project: string | null; priority: Priority | null; notes?: string | null },
     heading: string,
   ): Promise<OutgoingMessage> {
     let project: ProjectDto | null = null;
@@ -250,6 +273,7 @@ export class ChatService {
       ctx.userId,
       {
         title: draft.title,
+        notes: draft.notes ?? null,
         dueAt: draft.dueAt?.toISOString() ?? null,
         projectId: project?.id ?? null,
         priority: draft.priority ?? 'normal',

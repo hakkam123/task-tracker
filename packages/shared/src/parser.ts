@@ -22,6 +22,11 @@ export interface ParseOptions {
   timezone: string;
   /** Local time used when only a date is given. "HH:mm". */
   defaultTime?: string;
+  /**
+   * Names of the user's existing projects. Without a #tag, a message that ends with one of
+   * them ("... magang", "... proyek magang") goes to that project.
+   */
+  knownProjects?: readonly string[];
 }
 
 export type ParseFailureReason = 'empty_title' | 'ambiguous' | 'invalid_date';
@@ -69,9 +74,39 @@ const MONTHS: Record<string, number> = {
   nov: 11, nopember: 11, november: 11,
   des: 12, desember: 12, dec: 12, december: 12,
 };
-const MONTH_RE = Object.keys(MONTHS)
-  .sort((a, b) => b.length - a.length)
-  .join('|');
+/** Full month names long enough to correct a one-letter typo ("dsember", "novmber") safely. */
+const FUZZY_MONTHS = Object.keys(MONTHS).filter((k) => k.length >= 6);
+
+/** Month number for a word, tolerating one typo in a long month name. */
+export function monthOf(word: string): number | null {
+  const w = word.toLowerCase();
+  if (MONTHS[w]) return MONTHS[w];
+  if (w.length < 5) return null;
+  const hit = FUZZY_MONTHS.find((k) => k[0] === w[0] && editDistanceAtMostOne(w, k));
+  return hit ? MONTHS[hit]! : null;
+}
+
+function editDistanceAtMostOne(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (a.length < b.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
 
 const WEEKDAYS: Record<string, number> = {
   senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, "jum'at": 5, sabtu: 6, minggu: 7, ahad: 7,
@@ -166,9 +201,11 @@ export function parseTaskText(input: string, opts: ParseOptions): ParseResult {
     dates.push({ kind: 'weekday', weekday: WEEKDAYS[m[1]!]!, next: m[2] === 'depan' });
   });
   scan(
-    new RegExp(`${B}(?:tgl\\.?\\s*|tanggal\\s+)?(\\d{1,2})\\s+(${MONTH_RE})(?:\\s+(\\d{4}))?${E}`, 'gu'),
+    new RegExp(`${B}(?:tgl\\.?\\s*|tanggal\\s+)?(\\d{1,2})\\s+(\\p{L}+)(?:\\s+(\\d{4}))?${E}`, 'gu'),
     (m) => {
-      dates.push({ kind: 'calendar', day: Number(m[1]), month: MONTHS[m[2]!]!, year: m[3] ? Number(m[3]) : null });
+      const month = monthOf(m[2]!);
+      if (!month) return false;
+      dates.push({ kind: 'calendar', day: Number(m[1]), month, year: m[3] ? Number(m[3]) : null });
     },
   );
   scan(/(?<![\d./-])(?:tgl\.?\s*|tanggal\s+)?(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}|\d{4}))?(?![\d/-])/gu, (m) => {
@@ -202,12 +239,20 @@ export function parseTaskText(input: string, opts: ParseOptions): ParseResult {
   }
 
   // ---- title ----
-  let title = removeSpans(text, spans);
-  title = title
-    .replace(/^(?:[,.;:\-–]+|\s)+|(?:[,.;:\-–]+|\s)+$/g, '')
-    .replace(/^(?:pada|pd|tgl\.?|tanggal|untuk|utk)\s+/i, '')
-    .replace(/\s+(?:pada|pd|tgl\.?|tanggal|hari)$/i, '')
-    .trim();
+  const tidy = (s: string) =>
+    s
+      .replace(/^(?:[,.;:\-–]+|\s)+|(?:[,.;:\-–]+|\s)+$/g, '')
+      .replace(/^(?:pada|pd|tgl\.?|tanggal|untuk|utk)\s+/i, '')
+      .replace(/\s+(?:pada|pd|tgl\.?|tanggal|hari)$/i, '')
+      .trim();
+  let title = tidy(removeSpans(text, spans));
+  if (!project && opts.knownProjects?.length) {
+    const hit = trailingProject(title, opts.knownProjects);
+    if (hit) {
+      project = hit.name;
+      title = tidy(hit.rest);
+    }
+  }
   if (!title) return { ok: false, reason: 'empty_title', message: 'Judul task-nya apa? Contoh: "besok jam 3 sore kirim laporan".' };
 
   // ---- resolve ----
@@ -353,6 +398,21 @@ function removeSpans(text: string, spans: Span[]): string {
   }
   out += text.slice(pos);
   return out.replace(/\s+/g, ' ').trim();
+}
+
+/** "siapin sistem sto magang" -> { name: 'Magang', rest: 'siapin sistem sto' } when "Magang" is a known project. */
+function trailingProject(title: string, names: readonly string[]): { name: string; rest: string } | null {
+  const byLength = [...names].sort((a, b) => b.length - a.length);
+  for (const name of byLength) {
+    const escaped = name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!escaped) continue;
+    const re = new RegExp(`(?:^|\\s)(?:(?:project|proyek|projek|proj)\\s+)?#?${escaped}$`, 'iu');
+    const m = re.exec(title);
+    if (!m) continue;
+    const rest = title.slice(0, m.index).trim();
+    if (rest) return { name, rest };
+  }
+  return null;
 }
 
 function temporalLeftovers(title: string): string[] {

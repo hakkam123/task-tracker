@@ -22,7 +22,8 @@ Spesifikasi lengkap: `TASK_TRACKER_SPEC.md`. Kerjakan milestone berurutan; setel
 - Pesan error untuk pengguna dalam Bahasa Indonesia.
 - Logika chat ada di `ChatService` dan hanya melihat `ChannelAdapter`; adapter tidak menyentuh DB.
 - Parser tanggal di `packages/shared/src/parser.ts` (dipakai bot dan quick-add web). Tambah kasus test untuk setiap aturan baru.
-- LLM (Groq) hanya fallback dan selalu minta konfirmasi (ADR 0002).
+- Parser: typo 1 huruf di nama bulan panjang dikoreksi ("dsember"); tanpa `#`, nama project yang sudah ada di akhir pesan dipakai sebagai project (`knownProjects`).
+- LLM (Groq) hanya fallback dan selalu minta konfirmasi (ADR 0002). Dipanggil bila parser ragu, atau judul ≥ 9 kata (untuk diringkas; tanggal/project hasil parser tetap dipakai, pesan asli disimpan di `notes`).
 - Reminder: `ReminderPlanner` (listener TasksService) menulis baris `reminders`; `ReminderWorker` polling DB, klaim atomik, stale claim dilepas setelah 2 menit. Jangan pakai timer di memori untuk jadwal.
 - Web: data server lewat hook di `apps/web/src/lib/queries.ts` (TanStack Query, refetch 20 dtk); warna lewat token semantik di `styles.css` (`bg-surface`, `text-muted`, …), jangan hex mentah di komponen. Quick-add web memanggil `POST /tasks/quick` (parser yang sama dengan bot).
 - Desain "stiker": kartu `sticker`/`sticker-sm` (border ink 2px + bayangan offset), tombol `press`, highlight judul `marker`, font Bricolage Grotesque. Aksen `sun/tomato/mint/sky/grape/pink/owl`; teks di atas aksen selalu `text-on-accent` (ink). Warna project = data (boleh inline style).
